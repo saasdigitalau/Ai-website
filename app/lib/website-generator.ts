@@ -1270,11 +1270,14 @@ function T(str: string, lang: string): string {
   return UI_STRINGS[str]?.[lang] || str;
 }
 
-// Avatar initial for a testimonial name. Placeholder names ("[Customer name]")
-// must not print a bracket, so fall back to a neutral glyph.
-function initial(name: string): string {
-  const m = /[A-Za-z0-9]/.exec(name || "");
-  return m ? m[0].toUpperCase() : "•";
+// Avatar content for a testimonial name. A placeholder name ("[Customer name]")
+// stands for no real person, so it shows a person glyph instead of the stray
+// letter of a bracketed label. Real names keep their initial.
+function avatarContent(name: string): string {
+  const label = name || "";
+  if (/^\s*\[/.test(label)) return '<i class="fas fa-user"></i>';
+  const m = /[A-Za-z0-9]/.exec(label);
+  return m ? m[0].toUpperCase() : '<i class="fas fa-user"></i>';
 }
 
 // Google Fonts needs the family on its own, spaces as "+" and weights after a
@@ -1622,7 +1625,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
           ${t.stars ? `<div class="flex items-center gap-1 text-amber-400 text-sm mb-4">${"★".repeat(t.stars)}</div>` : `<div class="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-4">Sample review</div>`}
           <p class="text-gray-600 text-sm leading-relaxed">"${t.text}"</p>
           <div class="mt-4 pt-4 border-t border-gray-100 flex items-center gap-3">
-            <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:${data.primaryColor}">${initial(t.name)}</div>
+            <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white" style="background:${data.primaryColor}">${avatarContent(t.name)}</div>
             <div><div class="text-sm font-semibold text-gray-900">${t.name}</div><div class="text-xs text-gray-500">${t.role}</div></div>
           </div>
         </div>
