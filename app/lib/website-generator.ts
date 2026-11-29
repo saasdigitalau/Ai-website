@@ -57,42 +57,42 @@ function pickTradeVariant(description: string): TradeVariant {
 const TRADE_VARIANTS: Record<TradeVariant, {
   badge: string;
   heroLine: string;
-  services: { title: string; desc: string }[];
+  services: { title: string; desc: string; icon: string }[];
 }> = {
   electrical: {
     badge: "Electrical",
     heroLine: "Switchboards, lighting, fault finding and new wiring, quoted before we start.",
     services: [
-      { title: "Switchboard upgrades", desc: "Older fuse boxes replaced with safety switches and modern circuit protection." },
-      { title: "Safety inspections", desc: "Wiring, power points and switchboards checked, with a written list of anything that needs fixing." },
-      { title: "New installations", desc: "Power points, circuits and lighting for new rooms, sheds, garages and fit-outs." },
-      { title: "Lighting design", desc: "Indoor and outdoor lighting planned around how you actually use the space." },
-      { title: "Fault finding", desc: "Tripping circuits and dead power points traced and repaired." },
-      { title: "Solar-ready wiring", desc: "Switchboard capacity and cabling prepared so panels can be added later." },
+      { title: "Switchboard upgrades", icon: "fa-bolt", desc: "Older fuse boxes replaced with safety switches and modern circuit protection." },
+      { title: "Safety inspections", icon: "fa-clipboard-check", desc: "Wiring, power points and switchboards checked, with a written list of anything that needs fixing." },
+      { title: "New installations", icon: "fa-plug", desc: "Power points, circuits and lighting for new rooms, sheds, garages and fit-outs." },
+      { title: "Lighting design", icon: "fa-lightbulb", desc: "Indoor and outdoor lighting planned around how you actually use the space." },
+      { title: "Fault finding", icon: "fa-screwdriver-wrench", desc: "Tripping circuits and dead power points traced and repaired." },
+      { title: "Solar-ready wiring", icon: "fa-solar-panel", desc: "Switchboard capacity and cabling prepared so panels can be added later." },
     ],
   },
   plumbing: {
     badge: "Plumbing & gas",
     heroLine: "Blocked drains, hot water, leaks and gas fitting, quoted before we start.",
     services: [
-      { title: "Blocked drains", desc: "Drains cleared and camera-checked so you know what caused the blockage." },
-      { title: "Hot water systems", desc: "Repairs and replacements for gas, electric and heat-pump units." },
-      { title: "Leaks and repairs", desc: "Leaking taps, toilets and pipes found and fixed before they cause damage." },
-      { title: "Gas fitting", desc: "Gas appliance installation, servicing and leak testing." },
-      { title: "Bathroom renovations", desc: "Rough-in and fit-off plumbing for bathroom and laundry renovations." },
-      { title: "New connections", desc: "Water, sewer and stormwater connections for new builds and extensions." },
+      { title: "Blocked drains", icon: "fa-toilet", desc: "Drains cleared and camera-checked so you know what caused the blockage." },
+      { title: "Hot water systems", icon: "fa-temperature-high", desc: "Repairs and replacements for gas, electric and heat-pump units." },
+      { title: "Leaks and repairs", icon: "fa-droplet", desc: "Leaking taps, toilets and pipes found and fixed before they cause damage." },
+      { title: "Gas fitting", icon: "fa-fire-flame-simple", desc: "Gas appliance installation, servicing and leak testing." },
+      { title: "Bathroom renovations", icon: "fa-shower", desc: "Rough-in and fit-off plumbing for bathroom and laundry renovations." },
+      { title: "New connections", icon: "fa-faucet-drip", desc: "Water, sewer and stormwater connections for new builds and extensions." },
     ],
   },
   building: {
     badge: "Building & renovations",
     heroLine: "Renovations, extensions and new builds, quoted before we start.",
     services: [
-      { title: "Renovations", desc: "Kitchens, bathrooms and whole-of-home renovations managed from demolition to handover." },
-      { title: "Extensions", desc: "Single and double-storey extensions tied into the existing structure." },
-      { title: "New builds", desc: "New homes built from slab to handover against an agreed scope of work." },
-      { title: "Repairs and maintenance", desc: "Structural repairs, patching and general maintenance jobs, big or small." },
-      { title: "Decks and pergolas", desc: "Timber and composite decks, pergolas and carports built to plan." },
-      { title: "Project management", desc: "Trades, approvals and timelines coordinated so you deal with one builder." },
+      { title: "Renovations", icon: "fa-hammer", desc: "Kitchens, bathrooms and whole-of-home renovations managed from demolition to handover." },
+      { title: "Extensions", icon: "fa-house-chimney", desc: "Single and double-storey extensions tied into the existing structure." },
+      { title: "New builds", icon: "fa-house", desc: "New homes built from slab to handover against an agreed scope of work." },
+      { title: "Repairs and maintenance", icon: "fa-screwdriver-wrench", desc: "Structural repairs, patching and general maintenance jobs, big or small." },
+      { title: "Decks and pergolas", icon: "fa-tree", desc: "Timber and composite decks, pergolas and carports built to plan." },
+      { title: "Project management", icon: "fa-clipboard-list", desc: "Trades, approvals and timelines coordinated so you deal with one builder." },
     ],
   },
 };
@@ -123,7 +123,7 @@ const LEGAL_VARIANTS: Record<LegalVariant, {
   heroLine: string;
   credentialsHeading: string;
   credentialItems: { label: string; value: string }[];
-  practiceAreas: { title: string; desc: string }[];
+  practiceAreas: { title: string; desc: string; icon: string }[];
 }> = {
   legal: {
     badge: "Solicitors & conveyancing",
@@ -136,12 +136,12 @@ const LEGAL_VARIANTS: Record<LegalVariant, {
       { label: "In practice", value: "[Years in practice]" },
     ],
     practiceAreas: [
-      { title: "Conveyancing", desc: "Contracts, searches and settlement for buying or selling a property, with each step explained as it happens." },
-      { title: "Family law", desc: "Separation, parenting arrangements and property matters, working towards agreement before court where that is possible." },
-      { title: "Wills & estates", desc: "Wills, powers of attorney and probate, drafted around what you want to happen." },
-      { title: "Employment", desc: "Contracts, unfair dismissal and workplace disputes for employers and employees." },
-      { title: "Business law", desc: "Company setup, commercial contracts, leases and shareholder agreements for small businesses." },
-      { title: "Dispute resolution", desc: "Letters of demand, mediation and court work when a disagreement cannot be settled between the parties." },
+      { title: "Conveyancing", icon: "fa-file-signature", desc: "Contracts, searches and settlement for buying or selling a property, with each step explained as it happens." },
+      { title: "Family law", icon: "fa-people-roof", desc: "Separation, parenting arrangements and property matters, working towards agreement before court where that is possible." },
+      { title: "Wills & estates", icon: "fa-scroll", desc: "Wills, powers of attorney and probate, drafted around what you want to happen." },
+      { title: "Employment", icon: "fa-briefcase", desc: "Contracts, unfair dismissal and workplace disputes for employers and employees." },
+      { title: "Business law", icon: "fa-building", desc: "Company setup, commercial contracts, leases and shareholder agreements for small businesses." },
+      { title: "Dispute resolution", icon: "fa-gavel", desc: "Letters of demand, mediation and court work when a disagreement cannot be settled between the parties." },
     ],
   },
   accounting: {
@@ -155,12 +155,12 @@ const LEGAL_VARIANTS: Record<LegalVariant, {
       { label: "In practice", value: "[Years in practice]" },
     ],
     practiceAreas: [
-      { title: "Tax returns", desc: "Individual and business returns prepared and lodged, with the records needed listed up front." },
-      { title: "Bookkeeping & BAS", desc: "Regular bookkeeping and BAS lodgement, so the figures are current before year end." },
-      { title: "Company & trust setup", desc: "Company, trust and ABN registrations set up, with the structure explained in plain language." },
-      { title: "Payroll", desc: "Payroll processing, superannuation and payroll reporting for your team." },
-      { title: "Business advisory", desc: "Cash flow, budgeting and structure reviews when you are making a decision about the business." },
-      { title: "Audit support", desc: "Records and reconciliations prepared for an audit or a review, with what is needed listed clearly." },
+      { title: "Tax returns", icon: "fa-file-invoice-dollar", desc: "Individual and business returns prepared and lodged, with the records needed listed up front." },
+      { title: "Bookkeeping & BAS", icon: "fa-calculator", desc: "Regular bookkeeping and BAS lodgement, so the figures are current before year end." },
+      { title: "Company & trust setup", icon: "fa-sitemap", desc: "Company, trust and ABN registrations set up, with the structure explained in plain language." },
+      { title: "Payroll", icon: "fa-money-check-dollar", desc: "Payroll processing, superannuation and payroll reporting for your team." },
+      { title: "Business advisory", icon: "fa-chart-line", desc: "Cash flow, budgeting and structure reviews when you are making a decision about the business." },
+      { title: "Audit support", icon: "fa-magnifying-glass-dollar", desc: "Records and reconciliations prepared for an audit or a review, with what is needed listed clearly." },
     ],
   },
 };
@@ -198,7 +198,7 @@ const PORTFOLIO_VARIANTS: Record<PortfolioVariant, {
   cta: string;
   galleryHeading: string;
   galleryTag: string;
-  packages: { title: string; desc: string }[];
+  packages: { title: string; desc: string; icon: string }[];
   bookingSteps: { title: string; desc: string }[];
   approachHeading: string;
   approachLine: string;
@@ -214,9 +214,9 @@ const PORTFOLIO_VARIANTS: Record<PortfolioVariant, {
     galleryHeading: "Recent work",
     galleryTag: "Photograph",
     packages: [
-      { title: "Half-day coverage", desc: "Up to [Your hours] on the day for a ceremony, portrait session or event, with the edited photographs delivered afterwards." },
-      { title: "Full-day coverage", desc: "Coverage from preparation through to the end of the day, with the edited photographs delivered afterwards." },
-      { title: "Portrait session", desc: "A shorter studio or outdoor session for headshots, couples or family photographs, with the edited photographs delivered afterwards." },
+      { title: "Half-day coverage", icon: "fa-camera", desc: "Up to [Your hours] on the day for a ceremony, portrait session or event, with the edited photographs delivered afterwards." },
+      { title: "Full-day coverage", icon: "fa-camera-retro", desc: "Coverage from preparation through to the end of the day, with the edited photographs delivered afterwards." },
+      { title: "Portrait session", icon: "fa-image-portrait", desc: "A shorter studio or outdoor session for headshots, couples or family photographs, with the edited photographs delivered afterwards." },
     ],
     bookingSteps: [
       { title: "Enquire", desc: "Send your date, the location and what you have in mind, and you get a reply with availability." },
@@ -236,9 +236,9 @@ const PORTFOLIO_VARIANTS: Record<PortfolioVariant, {
     galleryHeading: "Recent ceremonies",
     galleryTag: "Ceremony",
     packages: [
-      { title: "Marriage ceremony", desc: "The ceremony written with you, a run-through before the day, and the paperwork lodged after the ceremony." },
-      { title: "Funeral or memorial service", desc: "A service written with the family, with help preparing the eulogy and the order of service, held where the family chooses." },
-      { title: "Naming ceremony", desc: "A welcome for a new child, written with the family and held wherever suits you." },
+      { title: "Marriage ceremony", icon: "fa-ring", desc: "The ceremony written with you, a run-through before the day, and the paperwork lodged after the ceremony." },
+      { title: "Funeral or memorial service", icon: "fa-dove", desc: "A service written with the family, with help preparing the eulogy and the order of service, held where the family chooses." },
+      { title: "Naming ceremony", icon: "fa-baby", desc: "A welcome for a new child, written with the family and held wherever suits you." },
     ],
     bookingSteps: [
       { title: "Enquire about your date", desc: "Send your date and the kind of ceremony, and you get a reply confirming whether the date is free." },
@@ -258,9 +258,9 @@ const PORTFOLIO_VARIANTS: Record<PortfolioVariant, {
     galleryHeading: "The venue",
     galleryTag: "Venue",
     packages: [
-      { title: "Ceremony and reception", desc: "Hire of the ceremony space and the reception room, with tables and seating set up as agreed." },
-      { title: "Function hire", desc: "Hire of the function room for an agreed period, with the layout and access times confirmed beforehand." },
-      { title: "Exclusive-use day", desc: "Exclusive use of the venue for the day, including set-up and pack-down time." },
+      { title: "Ceremony and reception", icon: "fa-champagne-glasses", desc: "Hire of the ceremony space and the reception room, with tables and seating set up as agreed." },
+      { title: "Function hire", icon: "fa-calendar-check", desc: "Hire of the function room for an agreed period, with the layout and access times confirmed beforehand." },
+      { title: "Exclusive-use day", icon: "fa-key", desc: "Exclusive use of the venue for the day, including set-up and pack-down time." },
     ],
     bookingSteps: [
       { title: "Enquire", desc: "Send your date, your guest numbers and what the event is, and you get a reply with availability." },
@@ -319,7 +319,7 @@ const HEALTH_VARIANTS: Record<HealthVariant, {
   heroLine: string;
   appointmentHeading: string;
   appointmentNote: string;
-  appointments: { title: string; desc: string }[];
+  appointments: { title: string; desc: string; icon: string }[];
   teamEyebrow: string;
   teamHeading: string;
   teamNote: string;
@@ -336,12 +336,12 @@ const HEALTH_VARIANTS: Record<HealthVariant, {
     appointmentHeading: "Appointment types",
     appointmentNote: "Every appointment is booked in advance. Tell us what you need help with when you book, so the right appointment type and length are set.",
     appointments: [
-      { title: "Initial consultation", desc: "A first appointment to hear what brought you in, take a history and assess what is going on, with the findings explained to you." },
-      { title: "Standard follow-up", desc: "A shorter appointment to continue treatment and review how things have gone since your last visit." },
-      { title: "Extended consultation", desc: "A longer appointment for more than one issue, or where there is more to work through." },
-      { title: "Care plan review", desc: "A scheduled review of your written care plan and your goals, with the plan updated as things change." },
-      { title: "Telehealth appointment", desc: "An appointment by video where coming in is not practical, confirmed as an option when you book." },
-      { title: "Referral appointment", desc: "An appointment booked on a referral from your GP or another practitioner, with the referral noted when you book." },
+      { title: "Initial consultation", icon: "fa-comments", desc: "A first appointment to hear what brought you in, take a history and assess what is going on, with the findings explained to you." },
+      { title: "Standard follow-up", icon: "fa-notes-medical", desc: "A shorter appointment to continue treatment and review how things have gone since your last visit." },
+      { title: "Extended consultation", icon: "fa-clock", desc: "A longer appointment for more than one issue, or where there is more to work through." },
+      { title: "Care plan review", icon: "fa-clipboard-check", desc: "A scheduled review of your written care plan and your goals, with the plan updated as things change." },
+      { title: "Telehealth appointment", icon: "fa-video", desc: "An appointment by video where coming in is not practical, confirmed as an option when you book." },
+      { title: "Referral appointment", icon: "fa-file-medical", desc: "An appointment booked on a referral from your GP or another practitioner, with the referral noted when you book." },
     ],
     teamEyebrow: "Our team",
     teamHeading: "Your practitioners",
@@ -377,12 +377,12 @@ const HEALTH_VARIANTS: Record<HealthVariant, {
     appointmentHeading: "Appointment types",
     appointmentNote: "Every appointment is booked in advance. Tell us what your animal needs when you book, so the right appointment type is set.",
     appointments: [
-      { title: "General check-up", desc: "A routine examination, with what was found, what to watch for and what happens next explained at the visit." },
-      { title: "Vaccination appointment", desc: "A scheduled vaccination appointment, with the due dates and the records confirmed at the visit." },
-      { title: "New puppy or kitten visit", desc: "A first appointment for a new puppy or kitten, covering the checks and the questions you have about care at home." },
-      { title: "Dental appointment", desc: "A dental check, with any scale and polish booked as a separate appointment and confirmed with you beforehand." },
-      { title: "Senior animal check", desc: "A check-up for older animals, looking at mobility, weight and comfort, with the findings talked through with you." },
-      { title: "Post-operative recheck", desc: "A follow-up appointment after surgery or a procedure, to check healing and answer your questions." },
+      { title: "General check-up", icon: "fa-stethoscope", desc: "A routine examination, with what was found, what to watch for and what happens next explained at the visit." },
+      { title: "Vaccination appointment", icon: "fa-syringe", desc: "A scheduled vaccination appointment, with the due dates and the records confirmed at the visit." },
+      { title: "New puppy or kitten visit", icon: "fa-paw", desc: "A first appointment for a new puppy or kitten, covering the checks and the questions you have about care at home." },
+      { title: "Dental appointment", icon: "fa-tooth", desc: "A dental check, with any scale and polish booked as a separate appointment and confirmed with you beforehand." },
+      { title: "Senior animal check", icon: "fa-dog", desc: "A check-up for older animals, looking at mobility, weight and comfort, with the findings talked through with you." },
+      { title: "Post-operative recheck", icon: "fa-heart-pulse", desc: "A follow-up appointment after surgery or a procedure, to check healing and answer your questions." },
     ],
     teamEyebrow: "Our team",
     teamHeading: "Our vets and nurses",
@@ -426,9 +426,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       heroSubtitle: `Taste the finest culinary creations made with fresh, organic ingredients.`,
       aboutText: `Welcome to ${name}. ${desc ? asSentence(desc) : "We are a passion-driven culinary destination dedicated to bringing you an exceptional dining experience."}`,
       services: [
-        { title: "Fine Dining", desc: "Multi-course menu paired with exceptional wines.", price: "[Your price]" },
-        { title: "Private Events", desc: "Celebrate special occasions with custom catering.", price: "[Your price]" },
-        { title: "Express Takeout", desc: "Enjoy your favorite dishes at home.", price: "[Your price]" }
+        { title: "Fine Dining", icon: "fa-utensils", desc: "Multi-course menu paired with exceptional wines.", price: "[Your price]" },
+        { title: "Private Events", icon: "fa-champagne-glasses", desc: "Celebrate special occasions with custom catering.", price: "[Your price]" },
+        { title: "Express Takeout", icon: "fa-bag-shopping", desc: "Enjoy your favorite dishes at home.", price: "[Your price]" }
       ],
       testimonials: [
         {
@@ -466,9 +466,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         ? aboutWithName(name, desc)
         : `At ${name}, we believe fitness is a lifestyle. Our elite coaches and motivating classes help you shatter your limits.`,
       services: [
-        { title: "Personal Training", desc: "One-on-one tailored fitness programming.", price: "[Your price]" },
-        { title: "Group Classes", desc: "HIIT, CrossFit, and strength conditioning.", price: "[Your price]" },
-        { title: "Open Gym", desc: "24/7 access to top-of-the-line equipment.", price: "[Your price]" }
+        { title: "Personal Training", icon: "fa-dumbbell", desc: "One-on-one tailored fitness programming.", price: "[Your price]" },
+        { title: "Group Classes", icon: "fa-users", desc: "HIIT, CrossFit, and strength conditioning.", price: "[Your price]" },
+        { title: "Open Gym", icon: "fa-door-open", desc: "24/7 access to top-of-the-line equipment.", price: "[Your price]" }
       ],
       testimonials: [
         {
@@ -506,9 +506,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         ? aboutWithName(name, desc)
         : `${name} is a luxury beauty destination offering premium hair, nail, and skincare services. Our expert stylists bring out your best.`,
       services: [
-        { title: "Signature Hair", desc: "Cut, color, and styling by master stylists.", price: "[Your price]" },
-        { title: "Luxury Facial", desc: "Rejuvenating treatments for radiant skin.", price: "[Your price]" },
-        { title: "Nail Art", desc: "Custom designs from gel to acrylic.", price: "[Your price]" }
+        { title: "Signature Hair", icon: "fa-scissors", desc: "Cut, color, and styling by master stylists.", price: "[Your price]" },
+        { title: "Luxury Facial", icon: "fa-spa", desc: "Rejuvenating treatments for radiant skin.", price: "[Your price]" },
+        { title: "Nail Art", icon: "fa-hand-sparkles", desc: "Custom designs from gel to acrylic.", price: "[Your price]" }
       ],
       testimonials: [
         {
@@ -549,9 +549,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         ? aboutWithName(name, desc)
         : `${name} provides comprehensive dental care with cutting-edge technology. Your comfort and smile are our top priorities.`,
       services: [
-        { title: "General Dentistry", desc: "Cleanings, exams, and preventive care.", price: "[Your price]" },
-        { title: "Cosmetic", desc: "Whitening, veneers, and smile makeovers.", price: "[Your price]" },
-        { title: "Orthodontics", desc: "Invisalign and braces for all ages.", price: "[Your price]" }
+        { title: "General Dentistry", icon: "fa-tooth", desc: "Cleanings, exams, and preventive care.", price: "[Your price]" },
+        { title: "Cosmetic", icon: "fa-wand-magic-sparkles", desc: "Whitening, veneers, and smile makeovers.", price: "[Your price]" },
+        { title: "Orthodontics", icon: "fa-teeth-open", desc: "Invisalign and braces for all ages.", price: "[Your price]" }
       ],
       testimonials: [
         {
@@ -624,7 +624,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         servicesNote: v.appointmentNote,
         // Each card is something a patient or client books, not a marketing feature.
         // No price on a card: fees are confirmed at booking (see the fees block).
-        services: v.appointments.map((a) => ({ title: a.title, desc: a.desc, price: "" })),
+        services: v.appointments.map((a) => ({ title: a.title, desc: a.desc, icon: a.icon, price: "" })),
         // Practitioner bios are placeholders only: no invented names, qualifications,
         // registrations, years in practice or photos.
         practitioners: {
@@ -686,9 +686,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         ? aboutWithName(name, desc)
         : `${name} is a welcoming space where you can step away from the noise of daily life and reconnect with yourself through mindful movement and breath.`,
       services: [
-        { title: "Vinyasa Flow", desc: "Dynamic sequences linking breath with movement.", price: "[Your price]" },
-        { title: "Sound Healing", desc: "Restorative sessions with singing bowls.", price: "[Your price]" },
-        { title: "Private Sessions", desc: "One-on-one guidance tailored to you.", price: "[Your price]" }
+        { title: "Vinyasa Flow", icon: "fa-spa", desc: "Dynamic sequences linking breath with movement.", price: "[Your price]" },
+        { title: "Sound Healing", icon: "fa-music", desc: "Restorative sessions with singing bowls.", price: "[Your price]" },
+        { title: "Private Sessions", icon: "fa-user", desc: "One-on-one guidance tailored to you.", price: "[Your price]" }
       ],
       testimonials: [
         {
@@ -737,9 +737,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       aboutText: `${desc ? asSentence(desc) + " " : ""}${name} helps people buy and sell property locally, from the first appraisal through to settlement.`,
       servicesHeading: "What I Do",
       services: [
-        { title: "Selling your home", desc: "Appraisal, marketing campaign and negotiation, handled from listing through to settlement.", price: "" },
-        { title: "Buying with confidence", desc: "Shortlisting, inspections and offers, with the paperwork looked after for you.", price: "" },
-        { title: "Free property appraisal", desc: "An honest opinion of what your property is worth today, with no obligation to list.", price: "" }
+        { title: "Selling your home", icon: "fa-sign-hanging", desc: "Appraisal, marketing campaign and negotiation, handled from listing through to settlement.", price: "" },
+        { title: "Buying with confidence", icon: "fa-key", desc: "Shortlisting, inspections and offers, with the paperwork looked after for you.", price: "" },
+        { title: "Free property appraisal", icon: "fa-clipboard-check", desc: "An honest opinion of what your property is worth today, with no obligation to list.", price: "" }
       ],
       // Every factual field on a listing card is a visible placeholder — no
       // addresses, suburbs, prices or dates are invented for the customer.
@@ -826,7 +826,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         aboutHeading: "Who you're calling",
         aboutText: `${desc ? asSentence(desc) : v.heroLine} Every job at ${name} starts with a quote, so you know what is being done and what it costs before any work begins.`,
         servicesHeading: "What We Do",
-        services: v.services.map((s) => ({ title: s.title, desc: s.desc, price: "" })),
+        services: v.services.map((s) => ({ title: s.title, desc: s.desc, icon: s.icon, price: "" })),
         serviceArea: {
           eyebrow: "Service Area",
           heading: "Service Area",
@@ -919,7 +919,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         hideAbout: true,
         hideTestimonials: true,
         servicesHeading: "Practice areas",
-        services: v.practiceAreas.map((p) => ({ title: p.title, desc: p.desc, price: "" })),
+        services: v.practiceAreas.map((p) => ({ title: p.title, desc: p.desc, icon: p.icon, price: "" })),
         processSteps: {
           heading: "How it works",
           note: "Three steps, the same for every matter.",
@@ -1024,7 +1024,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         servicesNavLabel: "Packages",
         // No price is invented: never "from $X", never a discount.
         servicesNote: "Package prices are confirmed on enquiry, once the date, location and what is needed are known.",
-        services: v.packages.map((p) => ({ title: p.title, desc: p.desc, price: "[Your package price]" })),
+        services: v.packages.map((p) => ({ title: p.title, desc: p.desc, icon: p.icon, price: "[Your package price]" })),
         processSteps: {
           heading: "How booking works",
           note: "Three steps, the same for every booking.",
@@ -1074,9 +1074,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         ? aboutWithName(name, desc)
         : `${name} delivers top-quality professional services. We're committed to excellence and client satisfaction in everything we do.`,
       services: [
-        { title: "Consultation", desc: "Expert advice tailored to your goals.", price: "[Your price]" },
-        { title: "Full Service", desc: "End-to-end management of your project.", price: "[Your price]" },
-        { title: "Support", desc: "Ongoing maintenance and support.", price: "[Your price]" }
+        { title: "Consultation", icon: "fa-comments", desc: "Expert advice tailored to your goals.", price: "[Your price]" },
+        { title: "Full Service", icon: "fa-briefcase", desc: "End-to-end management of your project.", price: "[Your price]" },
+        { title: "Support", icon: "fa-headset", desc: "Ongoing maintenance and support.", price: "[Your price]" }
       ],
       testimonials: [
         {
@@ -1413,7 +1413,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
       <div class="grid md:grid-cols-3 gap-6">
         ${content.services.map((s: any) => `
         <div class="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all">
-          <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-bold mb-4" style="background:${data.primaryColor}">${s.title[0]}</div>
+          <div class="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm font-bold mb-4" style="background:${data.primaryColor}"><i class="fas ${s.icon || "fa-circle-check"}"></i></div>
           <h3 class="text-lg font-bold text-gray-900">${s.title}</h3>
           <p class="mt-2 text-sm text-gray-500">${s.desc}</p>
           ${s.price ? `<div class="mt-4 text-xs font-bold" style="color:${data.primaryColor}">${s.price}</div>` : ""}
