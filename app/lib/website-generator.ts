@@ -22,6 +22,16 @@ function asSentence(text: string): string {
   return /[.!?]$/.test(capitalised) ? capitalised : `${capitalised}.`;
 }
 
+// Templates open the About paragraph with the business name ("Joe's Cafe. A
+// family cafe in Bondi."). When the description named no business the name is
+// the honest placeholder, and that prefix reads as a stutter ("Your Business
+// Name. A family dentist in Parramatta."), so the description stands alone.
+function aboutWithName(name: string, desc: string): string {
+  const sentence = asSentence(desc);
+  if (!sentence) return "";
+  return /^Your\b/.test((name || "").trim()) ? sentence : `${name}. ${sentence}`;
+}
+
 // One `trades` template, three variants. Electricians, plumbers and builders want
 // the same shape of site — call-out strip, service cards, service area, licence
 // details, photos of past jobs — but different service names and hero line, so the
@@ -453,7 +463,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       heroTitle: `Unleash Your Potential at ${name}`,
       heroSubtitle: `No excuses. Just results. Join the premier fitness community.`,
       aboutText: desc
-        ? `${name}. ${asSentence(desc)}`
+        ? aboutWithName(name, desc)
         : `At ${name}, we believe fitness is a lifestyle. Our elite coaches and motivating classes help you shatter your limits.`,
       services: [
         { title: "Personal Training", desc: "One-on-one tailored fitness programming.", price: "[Your price]" },
@@ -493,7 +503,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       heroTitle: `Discover Your Glow at ${name}`,
       heroSubtitle: `Where beauty meets relaxation. Premium care for every style.`,
       aboutText: desc
-        ? `${name}. ${asSentence(desc)}`
+        ? aboutWithName(name, desc)
         : `${name} is a luxury beauty destination offering premium hair, nail, and skincare services. Our expert stylists bring out your best.`,
       services: [
         { title: "Signature Hair", desc: "Cut, color, and styling by master stylists.", price: "[Your price]" },
@@ -536,7 +546,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       heroTitle: `Your Brightest Smile Starts at ${name}`,
       heroSubtitle: `Gentle, modern dentistry. We make every visit comfortable.`,
       aboutText: desc
-        ? `${name}. ${asSentence(desc)}`
+        ? aboutWithName(name, desc)
         : `${name} provides comprehensive dental care with cutting-edge technology. Your comfort and smile are our top priorities.`,
       services: [
         { title: "General Dentistry", desc: "Cleanings, exams, and preventive care.", price: "[Your price]" },
@@ -673,7 +683,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       heroTitle: `Find Your Inner Peace at ${name}`,
       heroSubtitle: `A sanctuary for body, mind, and soul. All levels welcome.`,
       aboutText: desc
-        ? `${name}. ${asSentence(desc)}`
+        ? aboutWithName(name, desc)
         : `${name} is a welcoming space where you can step away from the noise of daily life and reconnect with yourself through mindful movement and breath.`,
       services: [
         { title: "Vinyasa Flow", desc: "Dynamic sequences linking breath with movement.", price: "[Your price]" },
@@ -1061,7 +1071,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       heroTitle: `Welcome to ${name}`,
       heroSubtitle: `Professional services tailored to your needs.`,
       aboutText: desc
-        ? `${name}. ${asSentence(desc)}`
+        ? aboutWithName(name, desc)
         : `${name} delivers top-quality professional services. We're committed to excellence and client satisfaction in everything we do.`,
       services: [
         { title: "Consultation", desc: "Expert advice tailored to your goals.", price: "[Your price]" },
@@ -1287,6 +1297,17 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
   // so the contact section is forced onto a light surface — otherwise its
   // text-gray-900 headings would land dark-on-dark.
   const contactBg = content.darkHero ? "#f1f5f9" : data.secondaryColor;
+  // One list, rendered twice: inline on desktop (`hidden md:flex`) and stacked in
+  // the mobile panel the hamburger opens. Built once so the two can never drift.
+  const navItems: { href: string; label: string }[] = [
+    ...(content.hideAbout ? [] : [{ href: "#about", label: T("About", lang) }]),
+    { href: "#services", label: content.servicesNavLabel || T("Services", lang) },
+    ...(content.navLinks || []).map((l: any) => ({ href: l.href, label: l.label })),
+    ...(content.hideTestimonials ? [] : [{ href: "#testimonials", label: T("Testimonials", lang) }]),
+    { href: "#contact", label: T("Contact", lang) },
+  ];
+  const navLinksHtml = (anchorClass: string) =>
+    navItems.map((l) => `<a href="${l.href}" class="${anchorClass}">${l.label}</a>`).join("");
   return `<!DOCTYPE html>
 <html lang="${lang}">
 <head>
@@ -1312,11 +1333,15 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
         <span class="font-bold text-lg">${data.name}</span>
       </div>
       <div class="hidden md:flex items-center gap-6 text-sm font-medium text-gray-600">
-        ${content.hideAbout ? "" : `<a href="#about" class="hover:text-gray-900">${T("About", lang)}</a>`}
-        <a href="#services" class="hover:text-gray-900">${content.servicesNavLabel || T("Services", lang)}</a>
-        ${(content.navLinks || []).map((l: any) => `<a href="${l.href}" class="hover:text-gray-900">${l.label}</a>`).join("")}
-        ${content.hideTestimonials ? "" : `<a href="#testimonials" class="hover:text-gray-900">${T("Testimonials", lang)}</a>`}
-        <a href="#contact" class="hover:text-gray-900">${T("Contact", lang)}</a>
+        ${navLinksHtml("hover:text-gray-900")}
+      </div>
+      <button type="button" id="nav-toggle" class="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-lg border border-gray-200 text-gray-700" aria-label="Menu" aria-expanded="false" aria-controls="nav-panel">
+        <i class="fas fa-bars"></i>
+      </button>
+    </div>
+    <div id="nav-panel" class="hidden md:hidden border-t border-gray-100 bg-white">
+      <div class="max-w-6xl mx-auto px-6 py-2 flex flex-col text-sm font-medium text-gray-600">
+        ${navLinksHtml("block py-2 hover:text-gray-900")}
       </div>
     </div>
   </nav>
@@ -1643,6 +1668,31 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
   <footer class="py-8 px-6 bg-gray-900 text-gray-400 text-center text-sm">
     <p>© 2026 ${data.name}. ${T("Built with SiteLaunch AI", lang)}.</p>
   </footer>
+  <script>
+    (function () {
+      var toggle = document.getElementById('nav-toggle');
+      var panel = document.getElementById('nav-panel');
+      if (!toggle || !panel) return;
+      function setOpen(open) {
+        panel.classList.toggle('hidden', !open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        var icon = toggle.querySelector('i');
+        if (icon) icon.className = open ? 'fas fa-times' : 'fas fa-bars';
+      }
+      toggle.addEventListener('click', function () {
+        setOpen(panel.classList.contains('hidden'));
+      });
+      // Tapping a link closes the panel instead of leaving it over the page.
+      panel.addEventListener('click', function (event) {
+        var target = event.target;
+        if (target && target.closest && target.closest('a')) setOpen(false);
+      });
+      // Widening to desktop hides the panel by breakpoint; keep the button honest.
+      window.addEventListener('resize', function () {
+        if (window.innerWidth >= 768) setOpen(false);
+      });
+    })();
+  </script>
 </body>
 </html>`;
 }
