@@ -32,6 +32,99 @@ function aboutWithName(name: string, desc: string): string {
   return /^Your\b/.test((name || "").trim()) ? sentence : `${name}. ${sentence}`;
 }
 
+// Words that introduce a place in a hand-typed description ("servicing Joondalup",
+// "in Parramatta", "around Morley"). The earliest one followed by a capitalised
+// word wins, so "A Perth electrician servicing Joondalup and Morley" reads its
+// suburbs from "servicing" and does not mistake the city that opens the sentence
+// for the area covered.
+const AREA_INTROS = [
+  "servicing", "service", "serves", "covering", "covers", "cover",
+  "around", "across", "throughout", "based in", "located in", "in", "near"
+];
+
+// Capitalised words that are never a place: a new sentence after the area
+// ("... in Bondi. We fix leaks") must not be read as more suburbs.
+const NOT_A_PLACE = new Set([
+  "We", "Our", "Us", "The", "A", "An", "I", "My", "Me", "You", "Your", "They",
+  "It", "This", "That", "These", "Those", "All", "Every", "No", "Yes", "Call",
+  "Contact", "Free", "Get", "Book", "Email", "Phone", "Open",
+  "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"
+]);
+
+// Australian state abbreviations close a place name rather than being one:
+// "Sydney NSW" gives "Sydney".
+const AU_STATES = new Set(["NSW", "VIC", "QLD", "WA", "SA", "TAS", "ACT", "NT"]);
+
+// The suburbs a description actually names. Nothing is guessed: a description
+// that names no area returns an empty list and the caller keeps its [Suburb]
+// placeholders. "A Perth electrician servicing Joondalup and Morley" gives the
+// two suburbs; "a family dentist" gives none.
+function extractSuburbs(description: string): string[] {
+  const text = (description || "").replace(/\s+/g, " ").trim();
+  if (!text) return [];
+
+  let start = -1;
+  for (const intro of AREA_INTROS) {
+    const re = new RegExp(`\\b${intro}\\s+`, "gi");
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text)) !== null) {
+      const after = text.slice(m.index + m[0].length);
+      if (/^[A-Z]/.test(after)) {
+        const at = m.index + m[0].length;
+        if (start < 0 || at < start) start = at;
+        break;
+      }
+    }
+  }
+  if (start < 0) return [];
+
+  const areas: string[] = [];
+  let current: string[] = [];
+  const flush = () => {
+    if (current.length) areas.push(current.join(" "));
+    current = [];
+  };
+
+  for (const raw of text.slice(start).split(" ")) {
+    const endsSentence = /[.!?]$/.test(raw);
+    const word = raw.replace(/^[("“'[]+/, "").replace(/[)"”',.;:!?\]]+$/, "");
+    if (!word) {
+      flush();
+      continue;
+    }
+    const lower = word.toLowerCase();
+    if (lower === "and" || lower === "or" || lower === "&" || lower === "/") {
+      flush();
+      continue;
+    }
+    if (word.length <= 3 && AU_STATES.has(word.toUpperCase())) {
+      flush();
+      continue;
+    }
+    if (!/^[A-Z]/.test(word) || NOT_A_PLACE.has(word)) {
+      flush();
+      break;
+    }
+    current.push(word);
+    if (current.length >= 3) flush();
+    if (endsSentence) break;
+  }
+  flush();
+
+  // Six chips is what the panel is laid out for; anything beyond that is the
+  // customer's to add.
+  return areas.slice(0, 6);
+}
+
+// Suburbs as a sentence fragment: "Joondalup", "Joondalup and Morley",
+// "Joondalup, Morley and Rockingham". With no suburb named the caller's
+// placeholder is used instead, so no area is ever invented.
+function areaPhrase(areas: string[], fallback: string): string {
+  if (!areas.length) return fallback;
+  if (areas.length === 1) return areas[0];
+  return `${areas.slice(0, -1).join(", ")} and ${areas[areas.length - 1]}`;
+}
+
 // One `trades` template, three variants. Electricians, plumbers and builders want
 // the same shape of site — call-out strip, service cards, service area, licence
 // details, photos of past jobs — but different service names and hero line, so the
@@ -593,6 +686,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     generateContent: (name: string, desc: string) => {
       const variant = pickHealthVariant(desc);
       const v = HEALTH_VARIANTS[variant];
+      const areas = extractSuburbs(desc);
       return {
         healthVariant: variant,
         darkHero: true,
@@ -654,11 +748,13 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         office: {
           eyebrow: v.office.eyebrow,
           heading: v.office.heading,
-          lead: v.office.lead,
+          // Suburbs the description names go into the lead and the chips; with none
+          // named the variant's placeholder wording and chips stay.
+          lead: areas.length ? `Working with clients across ${areaPhrase(areas, "")}` : v.office.lead,
           address: "[Your street address], [Suburb]",
           hours: "[Your opening hours]",
           note: v.office.note,
-          suburbs: ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
+          suburbs: areas.length ? areas : ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
         },
         contactInfo: {
           address: "[Your street address]",
@@ -734,7 +830,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         { label: "How it works", href: "#process" }
       ],
       aboutHeading: "About your agent",
-      aboutText: `${desc ? asSentence(desc) + " " : ""}${name} helps people buy and sell property locally, from the first appraisal through to settlement.`,
+      // The hero carries the customer's description, so the About block does not
+      // repeat it: it says what the agent does and how the sale runs instead.
+      aboutText: `${name} helps people buy and sell property locally, from the first appraisal through to settlement.`,
       servicesHeading: "What I Do",
       services: [
         { title: "Selling your home", icon: "fa-sign-hanging", desc: "Appraisal, marketing campaign and negotiation, handled from listing through to settlement.", price: "" },
@@ -805,6 +903,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     generateContent: (name: string, desc: string) => {
       const variant = pickTradeVariant(desc);
       const v = TRADE_VARIANTS[variant];
+      const areas = extractSuburbs(desc);
       return {
         tradeVariant: variant,
         darkHero: true,
@@ -824,15 +923,23 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         // Availability is a placeholder the customer fills in — never "24/7".
         availability: { text: "Same-day call-outs", detail: "[Your hours]" },
         aboutHeading: "Who you're calling",
-        aboutText: `${desc ? asSentence(desc) : v.heroLine} Every job at ${name} starts with a quote, so you know what is being done and what it costs before any work begins.`,
+        // The hero already carries the customer's own description, so the About
+        // block says something else and shorter: where the work is done, and how a
+        // job starts. The area is the suburbs the description names, or the
+        // placeholder when it names none.
+        aboutText: `Working across ${areaPhrase(areas, "[Your suburb] and surrounds")}. Every job at ${name} starts with a quote, so you know what is being done and what it costs before any work begins.`,
         servicesHeading: "What We Do",
         services: v.services.map((s) => ({ title: s.title, desc: s.desc, icon: s.icon, price: "" })),
+        // Suburbs the description names go into the lead and the chips; with none
+        // named the placeholders stay, so no area is invented.
         serviceArea: {
           eyebrow: "Service Area",
           heading: "Service Area",
-          lead: "Servicing [Your suburb] and surrounds",
-          note: "Placeholder suburbs — replace these with the areas you actually cover.",
-          suburbs: ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
+          lead: areas.length ? `Servicing ${areaPhrase(areas, "")}` : "Servicing [Your suburb] and surrounds",
+          note: areas.length
+            ? "Suburbs taken from your description — check they are the areas you actually cover."
+            : "Placeholder suburbs — replace these with the areas you actually cover.",
+          suburbs: areas.length ? areas : ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
         },
         // Credentials are placeholders. Nothing here is invented: the customer
         // types in their own licence, ABN and insurer.
@@ -896,6 +1003,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     generateContent: (name: string, desc: string) => {
       const variant = pickLegalVariant(desc);
       const v = LEGAL_VARIANTS[variant];
+      const areas = extractSuburbs(desc);
       return {
         legalVariant: variant,
         darkHero: true,
@@ -949,11 +1057,13 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         office: {
           eyebrow: "Office",
           heading: "Where to find us",
-          lead: "Based in [Suburb], working with clients across [Suburb 2] and surrounds",
+          // The office address stays a placeholder; only the areas the description
+          // names are used, and the placeholder wording stays when it names none.
+          lead: areas.length ? `Working with clients across ${areaPhrase(areas, "")}` : "Based in [Suburb], working with clients across [Suburb 2] and surrounds",
           address: "[Your street address], [Suburb]",
           hours: "[Your opening hours]",
           note: "Placeholder details — replace with your own office address, the suburbs you service and your opening hours.",
-          suburbs: ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
+          suburbs: areas.length ? areas : ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
         },
         contactInfo: {
           address: "[Your street address]",
@@ -984,6 +1094,7 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     generateContent: (name: string, desc: string) => {
       const variant = pickPortfolioVariant(desc);
       const v = PORTFOLIO_VARIANTS[variant];
+      const areas = extractSuburbs(desc);
       return {
         portfolioVariant: variant,
         darkHero: true,
@@ -1032,18 +1143,25 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
         },
         // The approach section replaces the standard About block (see hideAbout
         // above) so the gallery can sit directly under the hero.
+        // The hero already carries the customer's description, so this block —
+        // which stands in for the About paragraph — is the approach line only,
+        // never the hero sentence again.
         approach: {
           eyebrow: "Approach",
           heading: v.approachHeading,
-          text: `${desc ? asSentence(desc) : v.heroLine} ${v.approachLine}`
+          text: v.approachLine
         },
         // Where I work. Suburbs and travel/notice terms are placeholders; the hours
         // are the customer's own, never "24/7".
         serviceArea: {
           eyebrow: v.areaEyebrow,
-          lead: v.areaLead,
-          note: v.areaNote,
-          suburbs: ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
+          // Suburbs the description names replace the lead and the chips; with none
+          // named the variant's own placeholder wording stays.
+          lead: areas.length ? `Working across ${areaPhrase(areas, "")}` : v.areaLead,
+          note: areas.length
+            ? "Suburbs taken from your description — check they are the areas you actually work in."
+            : v.areaNote,
+          suburbs: areas.length ? areas : ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
         },
         // Venues only: capacity and hire terms. Undefined for the other two variants,
         // which leaves the block out of their pages entirely.
