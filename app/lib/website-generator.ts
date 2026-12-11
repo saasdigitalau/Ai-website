@@ -33,10 +33,12 @@ function aboutWithName(name: string, desc: string): string {
 }
 
 // Words that introduce a place in a hand-typed description ("servicing Joondalup",
-// "in Parramatta", "around Morley"). The earliest one followed by a capitalised
-// word wins, so "A Perth electrician servicing Joondalup and Morley" reads its
-// suburbs from "servicing" and does not mistake the city that opens the sentence
-// for the area covered.
+// "in Parramatta", "around Morley"), in the order they are tried. An explicit
+// service phrase is the strongest signal, so "An electrician in Perth …
+// Servicing Joondalup, Morley" reads its suburbs from "Servicing" rather than
+// from the city that merely locates the business. Bare "in"/"near" come last:
+// they say where the business is, not where it works, so they are only used when
+// nothing better in the text names an area.
 const AREA_INTROS = [
   "servicing", "service", "serves", "covering", "covers", "cover",
   "around", "across", "throughout", "based in", "located in", "in", "near"
@@ -63,21 +65,27 @@ function extractSuburbs(description: string): string[] {
   const text = (description || "").replace(/\s+/g, " ").trim();
   if (!text) return [];
 
-  let start = -1;
+  // Intros are tried in priority order, not by where they sit in the text, and
+  // the first one that actually names an area wins. A "Servicing Joondalup,
+  // Morley" late in the description therefore beats an earlier "in Perth".
   for (const intro of AREA_INTROS) {
     const re = new RegExp(`\\b${intro}\\s+`, "gi");
     let m: RegExpExecArray | null;
     while ((m = re.exec(text)) !== null) {
-      const after = text.slice(m.index + m[0].length);
-      if (/^[A-Z]/.test(after)) {
-        const at = m.index + m[0].length;
-        if (start < 0 || at < start) start = at;
-        break;
-      }
+      const at = m.index + m[0].length;
+      if (!/^[A-Z]/.test(text.slice(at))) continue;
+      const areas = areasFrom(text.slice(at));
+      if (areas.length) return areas.slice(0, 6);
     }
   }
-  if (start < 0) return [];
 
+  return [];
+}
+
+// Reads the run of capitalised place words that opens `rest`, stopping at the
+// first word that is not a place ("… Joondalup, Morley and the northern
+// suburbs." gives the two suburbs). Nothing is guessed.
+function areasFrom(rest: string): string[] {
   const areas: string[] = [];
   let current: string[] = [];
   const flush = () => {
@@ -85,9 +93,12 @@ function extractSuburbs(description: string): string[] {
     current = [];
   };
 
-  for (const raw of text.slice(start).split(" ")) {
+  for (const raw of rest.split(" ")) {
     const endsSentence = /[.!?]$/.test(raw);
-    const word = raw.replace(/^[("“'[]+/, "").replace(/[)"”',.;:!?\]]+$/, "");
+    // A comma ends one area and starts the next: "Joondalup, Morley" is two
+    // chips, while "Port Kennedy" (no comma) stays one.
+    const endsArea = /,$/.test(raw);
+    const word = raw.replace(/^[("\u201c'[]+/, "").replace(/[)"\u201d',.;:!?\]]+$/, "");
     if (!word) {
       flush();
       continue;
@@ -106,14 +117,12 @@ function extractSuburbs(description: string): string[] {
       break;
     }
     current.push(word);
-    if (current.length >= 3) flush();
+    if (endsArea || current.length >= 3) flush();
     if (endsSentence) break;
   }
   flush();
 
-  // Six chips is what the panel is laid out for; anything beyond that is the
-  // customer's to add.
-  return areas.slice(0, 6);
+  return areas;
 }
 
 // Suburbs as a sentence fragment: "Joondalup", "Joondalup and Morley",
