@@ -515,6 +515,77 @@ const HEALTH_VARIANTS: Record<HealthVariant, {
   },
 };
 
+// One `restaurant` template, two variants. A café and a bistro want the same page
+// shape — hero, services, about, contact — but fine-dining copy on a café page is
+// simply wrong, so the variant is picked from the description instead of
+// duplicating the template. Café words are tried first; anything else keeps the
+// restaurant content unchanged.
+type RestaurantVariant = "cafe" | "restaurant";
+
+// Café wording only. A bistro, grill, pizza place or sushi bar names none of
+// these and keeps the fine-dining variant.
+const CAFE_KEYWORDS = ["cafe", "café", "coffee", "espresso", "brunch", "breakfast", "pastries", "bakery", "patisserie"];
+
+function pickRestaurantVariant(description: string): RestaurantVariant {
+  const lower = normaliseForMatch(description);
+  // Accents are folded first, so "café" and "cafe" both match.
+  return CAFE_KEYWORDS.some((kw) => lower.includes(normaliseForMatch(kw))) ? "cafe" : "restaurant";
+}
+
+const RESTAURANT_VARIANTS: Record<RestaurantVariant, {
+  heroTitle: (name: string) => string;
+  heroLine: string;
+  aboutHeading: string;
+  aboutText: (name: string, areas: string[]) => string;
+  services: { title: string; desc: string; icon: string }[];
+  openingHours?: { eyebrow: string; heading: string; note: string; items: { label: string; value: string }[] };
+}> = {
+  cafe: {
+    // Name-led and plainly true: the café sells coffee, breakfast and lunch.
+    heroTitle: (name) => `Coffee, breakfast and lunch at ${name}`,
+    heroLine: "Coffee, breakfast and lunch, made to order.",
+    aboutHeading: "A local café",
+    // The hero already carries the customer's own description, so About says
+    // something else and shorter: where it is, and how the day runs. Suburbs the
+    // description names are used; with none named the placeholder stays.
+    aboutText: (_name, areas) =>
+      `A café in ${areaPhrase(areas, "[Your suburb]")}, with breakfast from opening through to lunch, and coffee served all day.`,
+    services: [
+      { title: "Coffee & espresso", icon: "fa-mug-hot", desc: "Beans, milk and the usual espresso menu, made to order." },
+      { title: "Breakfast & brunch", icon: "fa-egg", desc: "All-day breakfast plates and brunch, from opening through to lunch." },
+      { title: "Pastries & cakes", icon: "fa-cake-candles", desc: "Baked on site or brought in from a local bakery." },
+      { title: "Lunch & light meals", icon: "fa-bowl-food", desc: "Sandwiches, salads and a daily special." }
+    ],
+    // "Are they open now" is the question a café page answers, so the hours are
+    // labelled and visible — as placeholders only, never invented.
+    openingHours: {
+      eyebrow: "Opening hours",
+      heading: "When we're open",
+      note: "Placeholder hours — replace these with your own. No hours are shown on this page until you add them.",
+      items: [
+        { label: "Monday – Friday", value: "[Your hours]" },
+        { label: "Saturday", value: "[Your hours]" },
+        { label: "Sunday", value: "[Your hours]" }
+      ]
+    }
+  },
+  restaurant: {
+    heroTitle: (name) => `Exquisite Dining at ${name}`,
+    heroLine: "Taste the finest culinary creations made with fresh, organic ingredients.",
+    aboutHeading: "Our Story",
+    // Same rule as the café and the trades template: the hero carries the
+    // customer's words, so About says something else rather than reprinting the
+    // description.
+    aboutText: (_name, areas) =>
+      `A restaurant in ${areaPhrase(areas, "[Your suburb]")}. Tables are booked by phone or online, and the menu is [Your menu note].`,
+    services: [
+      { title: "Fine Dining", icon: "fa-utensils", desc: "Multi-course menu paired with exceptional wines." },
+      { title: "Private Events", icon: "fa-champagne-glasses", desc: "Celebrate special occasions with custom catering." },
+      { title: "Express Takeout", icon: "fa-bag-shopping", desc: "Enjoy your favorite dishes at home." }
+    ]
+  }
+};
+
 const BUSINESS_TEMPLATES: Record<string, any> = {
   restaurant: {
     icon: "🍽️",
@@ -523,36 +594,44 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     primaryColor: "#c2410c",
     secondaryColor: "#fef3c7",
     fontFamily: "'Playfair Display', serif",
-    generateContent: (name: string, desc: string) => ({
-      heroTitle: `Exquisite Dining at ${name}`,
-      heroSubtitle: `Taste the finest culinary creations made with fresh, organic ingredients.`,
-      aboutText: `Welcome to ${name}. ${desc ? asSentence(desc) : "We are a passion-driven culinary destination dedicated to bringing you an exceptional dining experience."}`,
-      services: [
-        { title: "Fine Dining", icon: "fa-utensils", desc: "Multi-course menu paired with exceptional wines.", price: "[Your price]" },
-        { title: "Private Events", icon: "fa-champagne-glasses", desc: "Celebrate special occasions with custom catering.", price: "[Your price]" },
-        { title: "Express Takeout", icon: "fa-bag-shopping", desc: "Enjoy your favorite dishes at home.", price: "[Your price]" }
-      ],
-      testimonials: [
-        {
-          name: "[Customer name]",
-          text: "Sample review — replace with a real customer quote.",
-          role: "[Customer role]",
-          stars: 0
-        },
-        {
-          name: "[Customer name]",
-          text: "Sample review — replace with a real customer quote.",
-          role: "[Customer role]",
-          stars: 0
+    generateContent: (name: string, desc: string) => {
+      const variant = pickRestaurantVariant(desc);
+      const v = RESTAURANT_VARIANTS[variant];
+      const areas = extractSuburbs(desc);
+      return {
+        restaurantVariant: variant,
+        // A café page leads with the customer's own description under a name-led,
+        // plainly true headline. A restaurant keeps its fine-dining headline and line.
+        heroTitle: v.heroTitle(name),
+        heroSubtitle: variant === "cafe" && desc ? asSentence(desc) : v.heroLine,
+        aboutHeading: v.aboutHeading,
+        // Never a reprint of the description: the hero already carries it.
+        aboutText: v.aboutText(name, areas),
+        services: v.services.map((s) => ({ title: s.title, desc: s.desc, icon: s.icon, price: "[Your price]" })),
+        // Café only: labelled opening hours, in placeholders only. Nothing invented.
+        openingHours: v.openingHours,
+        testimonials: [
+          {
+            name: "[Customer name]",
+            text: "Sample review — replace with a real customer quote.",
+            role: "[Customer role]",
+            stars: 0
+          },
+          {
+            name: "[Customer name]",
+            text: "Sample review — replace with a real customer quote.",
+            role: "[Customer role]",
+            stars: 0
+          }
+        ],
+        contactInfo: {
+          address: "[Your street address]",
+          phone: "[Your phone number]",
+          email: "[your@email]",
+          hours: "[Your opening hours]"
         }
-      ],
-      contactInfo: {
-        address: "[Your street address]",
-        phone: "[Your phone number]",
-        email: "[your@email]",
-        hours: "[Your opening hours]"
-      }
-    })
+      };
+    }
   },
   gym: {
     icon: "💪",
@@ -1563,7 +1642,24 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
     </div>
   </section>
 
-  ${content.listings ? `
+  ${content.openingHours ? `<section id="hours" class="py-20 px-6">
+    <div class="max-w-3xl mx-auto">
+      <div class="text-center mb-10">
+        <div class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-widest mb-4" style="background:${data.primaryColor}10;color:${data.primaryColor}">${content.openingHours.eyebrow}</div>
+        <h2 class="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900">${content.openingHours.heading}</h2>
+        <p class="mt-4 text-sm text-gray-500 max-w-xl mx-auto">${content.openingHours.note}</p>
+      </div>
+      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden divide-y divide-gray-100">
+        ${content.openingHours.items.map((h: any) => `
+        <div class="flex items-center justify-between gap-4 px-6 py-4">
+          <span class="text-sm font-bold text-gray-900">${h.label}</span>
+          <span class="text-sm font-semibold" style="color:${data.primaryColor}">${h.value}</span>
+        </div>
+        `).join("")}
+      </div>
+    </div>
+  </section>
+  ` : ""}${content.listings ? `
   <section id="listings" class="py-20 px-6">
     <div class="max-w-6xl mx-auto">
       <div class="text-center mb-12">
