@@ -518,7 +518,7 @@ const HEALTH_VARIANTS: Record<HealthVariant, {
 const BUSINESS_TEMPLATES: Record<string, any> = {
   restaurant: {
     icon: "🍽️",
-    keywords: ["food", "restaurant", "cafe", "bistro", "pizza", "sushi", "dining", "grill", "burger", "steak", "pasta", "bakery"],
+    keywords: ["food", "restaurant", "cafe", "coffee", "espresso", "brunch", "bistro", "pizza", "sushi", "dining", "grill", "burger", "steak", "pasta", "bakery"],
     defaultName: "Gourmet Bistro",
     primaryColor: "#c2410c",
     secondaryColor: "#fef3c7",
@@ -1229,10 +1229,20 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
   }
 };
 
+// Fold accents away before keyword matching: NFD splits "é" into "e" + a
+// combining mark, and dropping the marks turns "café" into "cafe" so it can
+// match the plain-ASCII keyword list.
+function normaliseForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+}
+
 function extractBusinessType(description: string): string {
-  const lower = description.toLowerCase();
+  const lower = normaliseForMatch(description);
   for (const [type, config] of Object.entries(BUSINESS_TEMPLATES)) {
-    if (config.keywords.some((kw: string) => lower.includes(kw))) return type;
+    if (config.keywords.some((kw: string) => lower.includes(normaliseForMatch(kw)))) return type;
   }
   return "general";
 }
