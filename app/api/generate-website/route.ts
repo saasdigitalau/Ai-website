@@ -8,14 +8,47 @@ import {
   spendSiteCredit,
 } from "@/lib/site-credits";
 
+// The marketing site's free try-it box calls this route from the browser, so
+// this one route answers CORS — and only for these origins. Every other route
+// stays closed.
+const ALLOWED_ORIGINS = [
+  "https://sitelaunch.live",
+  "https://www.sitelaunch.live",
+  "http://localhost:5173", // the marketing site's vite dev server
+  // The marketing site's working (pre-publish) environment, so the try-it box
+  // can be tried there before a publish.
+  "https://fee29ad3c63fc2e6abdcadd52615bcd4-dev.conew.app",
+];
+
+function corsHeaders(origin: string | null): Record<string, string> {
+  const headers: Record<string, string> = { Vary: "Origin" };
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+    headers["Access-Control-Allow-Methods"] = "POST, OPTIONS";
+    headers["Access-Control-Allow-Headers"] = "Content-Type";
+    headers["Access-Control-Max-Age"] = "86400";
+  }
+  return headers;
+}
+
+function json(body: unknown, status: number, origin: string | null) {
+  return NextResponse.json(body, { status, headers: corsHeaders(origin) });
+}
+
+export async function OPTIONS(req: NextRequest) {
+  return new NextResponse(null, {
+    status: 204,
+    headers: corsHeaders(req.headers.get("origin")),
+  });
+}
+
 export async function POST(req: NextRequest) {
+  const origin = req.headers.get("origin");
+
   try {
     const { description, businessType, name, lang } = await req.json();
     if (!description) {
-      return NextResponse.json(
-        { error: "Description is required" },
-        { status: 400 }
-      );
+      return json({ error: "Description is required" }, 400, origin);
     }
 
     // Signed-in generation costs one site credit, spent before any work is done
@@ -26,9 +59,10 @@ export async function POST(req: NextRequest) {
     if (user) {
       const spend = await spendSiteCredit(user.id);
       if (!spend.ok) {
-        return NextResponse.json(
+        return json(
           { error: OUT_OF_CREDITS_MESSAGE, creditsRemaining: 0 },
-          { status: 402 }
+          402,
+          origin
         );
       }
 
@@ -60,11 +94,15 @@ export async function POST(req: NextRequest) {
           console.error("Could not save generated website:", saveError);
         }
 
-        return NextResponse.json({
-          ...website,
-          savedId,
-          creditsRemaining: spend.remaining,
-        });
+        return json(
+          {
+            ...website,
+            savedId,
+            creditsRemaining: spend.remaining,
+          },
+          200,
+          origin
+        );
       } catch (generateError) {
         // The build failed, so the credit it paid for is given back.
         await refundSiteCredit(user.id).catch((refundError) =>
@@ -75,12 +113,13 @@ export async function POST(req: NextRequest) {
     }
 
     const website = await generateWebsite(description, businessType, name, lang);
-    return NextResponse.json({ ...website, savedId: null });
+    return json({ ...website, savedId: null }, 200, origin);
   } catch (error: any) {
     console.error("API Error in generate-website:", error);
-    return NextResponse.json(
+    return json(
       { error: error?.message || "Internal server error" },
-      { status: 500 }
+      500,
+      origin
     );
   }
 }
