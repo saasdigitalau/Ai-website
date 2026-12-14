@@ -3,6 +3,9 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { Globe, FileText, Settings, ExternalLink, Calendar, BarChart3, Share2 } from "lucide-react";
+import { resolveEntitlement } from "@/lib/entitlements";
+import { publicSiteUrl } from "@/lib/publish-site";
+import PublishSite from "@/components/publish-site";
 
 export default async function SiteDetailPage({
   params,
@@ -26,6 +29,11 @@ export default async function SiteDetailPage({
   }
 
   const blogCount = website._count?.blogPosts ?? 0;
+  // Publishing is gated on the plan the account is entitled to right now, so a
+  // month that has run out reads as free here and the button says why.
+  const plan = resolveEntitlement(dbUser).plan;
+  const publicUrl =
+    website.published && website.slug ? publicSiteUrl(website.slug) : null;
 
   return (
     <div className="space-y-6">
@@ -104,10 +112,19 @@ export default async function SiteDetailPage({
         </div>
       </div>
 
+      <PublishSite
+        websiteId={website.id}
+        initialPublished={website.published}
+        initialUrl={publicUrl}
+        plan={plan}
+      />
+
       <div className="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 className="font-heading text-lg font-bold text-gray-900">Saved site</h2>
-          <span className="text-xs text-gray-400">Draft preview</span>
+          <span className="text-xs text-gray-400">
+            {website.published ? "Published" : "Draft preview"}
+          </span>
         </div>
         {website.html ? (
           <iframe

@@ -51,6 +51,12 @@ model Website {
   businessType String
   html        String
   published   Boolean  @default(false)
+  // Public link. `slug` is assigned the first time the owner publishes and is
+  // kept when they unpublish, so republishing reuses the same address;
+  // app/s/[slug] serves `html` only while `published` is true and the owner's
+  // plan is still paid. `publishedAt` is written together with `published`.
+  slug        String?  @unique
+  publishedAt DateTime?
   approved    Boolean  @default(false) // Client approval status
   customDomain String?
   createdAt   DateTime @default(now())
