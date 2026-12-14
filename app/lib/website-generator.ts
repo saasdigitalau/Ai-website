@@ -532,56 +532,68 @@ function pickRestaurantVariant(description: string): RestaurantVariant {
   return CAFE_KEYWORDS.some((kw) => lower.includes(normaliseForMatch(kw))) ? "cafe" : "restaurant";
 }
 
+// "Are they open?" is the first question a diner asks, so both restaurant
+// variants carry labelled opening hours — as placeholders only. No hours are
+// invented and nothing is claimed about the kitchen.
+const RESTAURANT_HOURS = {
+  eyebrow: "Opening hours",
+  heading: "When we're open",
+  note: "Placeholder hours — replace these with your own. No hours are shown on this page until you add them.",
+  items: [
+    { label: "Monday – Friday", value: "[Your hours]" },
+    { label: "Saturday", value: "[Your hours]" },
+    { label: "Sunday", value: "[Your hours]" }
+  ]
+};
+
 const RESTAURANT_VARIANTS: Record<RestaurantVariant, {
   heroTitle: (name: string) => string;
   heroLine: string;
+  heroBadge: string;
   aboutHeading: string;
   aboutText: (name: string, areas: string[]) => string;
+  servicesHeading: string;
+  servicesNote: string;
   services: { title: string; desc: string; icon: string }[];
-  openingHours?: { eyebrow: string; heading: string; note: string; items: { label: string; value: string }[] };
 }> = {
   cafe: {
     // Name-led and plainly true: the café sells coffee, breakfast and lunch.
     heroTitle: (name) => `Coffee, breakfast and lunch at ${name}`,
     heroLine: "Coffee, breakfast and lunch, made to order.",
+    heroBadge: "Open [Your opening hours]",
     aboutHeading: "A local café",
     // The hero already carries the customer's own description, so About says
     // something else and shorter: where it is, and how the day runs. Suburbs the
     // description names are used; with none named the placeholder stays.
     aboutText: (_name, areas) =>
       `A café in ${areaPhrase(areas, "[Your suburb]")}, with breakfast from opening through to lunch, and coffee served all day.`,
+    servicesHeading: "Menu",
+    servicesNote: "Placeholder menu — replace each item and price with your own.",
     services: [
       { title: "Coffee & espresso", icon: "fa-mug-hot", desc: "Beans, milk and the usual espresso menu, made to order." },
       { title: "Breakfast & brunch", icon: "fa-egg", desc: "All-day breakfast plates and brunch, from opening through to lunch." },
       { title: "Pastries & cakes", icon: "fa-cake-candles", desc: "Baked on site or brought in from a local bakery." },
       { title: "Lunch & light meals", icon: "fa-bowl-food", desc: "Sandwiches, salads and a daily special." }
-    ],
-    // "Are they open now" is the question a café page answers, so the hours are
-    // labelled and visible — as placeholders only, never invented.
-    openingHours: {
-      eyebrow: "Opening hours",
-      heading: "When we're open",
-      note: "Placeholder hours — replace these with your own. No hours are shown on this page until you add them.",
-      items: [
-        { label: "Monday – Friday", value: "[Your hours]" },
-        { label: "Saturday", value: "[Your hours]" },
-        { label: "Sunday", value: "[Your hours]" }
-      ]
-    }
+    ]
   },
   restaurant: {
     heroTitle: (name) => `Exquisite Dining at ${name}`,
-    heroLine: "Taste the finest culinary creations made with fresh, organic ingredients.",
+    // No claim about the ingredients or the kitchen: the page cannot know them.
+    heroLine: "Lunch and dinner, with tables booked by phone or online.",
+    heroBadge: "Open [Your opening hours]",
     aboutHeading: "Our Story",
     // Same rule as the café and the trades template: the hero carries the
     // customer's words, so About says something else rather than reprinting the
     // description.
     aboutText: (_name, areas) =>
       `A restaurant in ${areaPhrase(areas, "[Your suburb]")}. Tables are booked by phone or online, and the menu is [Your menu note].`,
+    servicesHeading: "Menu",
+    servicesNote: "Placeholder menu — replace each course and price with your own.",
+    // Courses, not features: a diner opens a restaurant page for the menu first.
     services: [
-      { title: "Fine Dining", icon: "fa-utensils", desc: "Multi-course menu paired with exceptional wines." },
-      { title: "Private Events", icon: "fa-champagne-glasses", desc: "Celebrate special occasions with custom catering." },
-      { title: "Express Takeout", icon: "fa-bag-shopping", desc: "Enjoy your favorite dishes at home." }
+      { title: "Entrées", icon: "fa-plate-wheat", desc: "Small plates to start the meal — [Your entrées]." },
+      { title: "Mains", icon: "fa-utensils", desc: "The main course — [Your mains]." },
+      { title: "Desserts", icon: "fa-ice-cream", desc: "Something sweet to finish — [Your desserts]." }
     ]
   }
 };
@@ -592,7 +604,9 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     keywords: ["food", "restaurant", "cafe", "coffee", "espresso", "brunch", "bistro", "pizza", "sushi", "dining", "grill", "burger", "steak", "pasta", "bakery"],
     defaultName: "Gourmet Bistro",
     primaryColor: "#c2410c",
-    secondaryColor: "#fef3c7",
+    // Dark secondary so the menu-led page opens on a dark hero; generateHtml then
+    // forces the contact section onto a light surface.
+    secondaryColor: "#3b1608",
     fontFamily: "'Playfair Display', serif",
     generateContent: (name: string, desc: string) => {
       const variant = pickRestaurantVariant(desc);
@@ -600,16 +614,43 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
       const areas = extractSuburbs(desc);
       return {
         restaurantVariant: variant,
+        // A diner decides on the menu, the hours and where the place is: a dark
+        // hero with the hours in the badge, then menu, hours, location, reviews
+        // and contact — not a generic about/services page.
+        darkHero: true,
+        heroBadge: v.heroBadge,
         // A café page leads with the customer's own description under a name-led,
-        // plainly true headline. A restaurant keeps its fine-dining headline and line.
+        // plainly true headline. A restaurant keeps its fine-dining headline.
         heroTitle: v.heroTitle(name),
         heroSubtitle: variant === "cafe" && desc ? asSentence(desc) : v.heroLine,
+        ctaPrimary: { label: "Book a table", href: "#contact" },
+        ctaSecondary: { label: "See the menu", href: "#services" },
+        navLinks: [
+          { label: "Opening hours", href: "#hours" },
+          { label: "Find us", href: "#office" }
+        ],
         aboutHeading: v.aboutHeading,
         // Never a reprint of the description: the hero already carries it.
         aboutText: v.aboutText(name, areas),
+        servicesEyebrow: "Menu",
+        servicesHeading: v.servicesHeading,
+        servicesNavLabel: "Menu",
+        servicesNote: v.servicesNote,
         services: v.services.map((s) => ({ title: s.title, desc: s.desc, icon: s.icon, price: "[Your price]" })),
-        // Café only: labelled opening hours, in placeholders only. Nothing invented.
-        openingHours: v.openingHours,
+        // Both variants: labelled hours, in placeholders only. Nothing invented.
+        openingHours: RESTAURANT_HOURS,
+        // Where the place is and how to book it. Address, hours and number stay
+        // placeholders; only the suburbs the description names are used.
+        office: {
+          eyebrow: "Find us",
+          heading: "Find us",
+          lead: areas.length ? `Dining in ${areaPhrase(areas, "")}` : "Book a table on [Your phone number]",
+          address: "[Your street address], [Suburb]",
+          hours: "[Your opening hours]",
+          note: "Placeholder details — replace with your own address, opening hours and booking number.",
+          suburbs: areas.length ? areas : ["[Suburb 1]", "[Suburb 2]", "[Suburb 3]", "[Suburb 4]"]
+        },
+        testimonialsHeading: variant === "cafe" ? "What our regulars say" : "What diners say",
         testimonials: [
           {
             name: "[Customer name]",
@@ -638,19 +679,90 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     keywords: ["gym", "fitness", "workout", "crossfit", "training", "coach", "bodybuilding", "pilates", "exercise"],
     defaultName: "Iron Strength Gym",
     primaryColor: "#dc2626",
+    // Near-black secondary: it drives the dark hero and the class-timetable strip.
     secondaryColor: "#171717",
     fontFamily: "'Montserrat', sans-serif",
     generateContent: (name: string, desc: string) => ({
+      darkHero: true,
+      heroBadge: "Classes & open gym",
       heroTitle: `Unleash Your Potential at ${name}`,
-      heroSubtitle: `No excuses. Just results. Join the premier fitness community.`,
+      // What the gym has, not a promise about results.
+      heroSubtitle: `Group classes, a full weights floor and one-on-one coaching at ${name}.`,
+      ctaPrimary: { label: "Start a trial", href: "#process" },
+      ctaSecondary: { label: "See memberships", href: "#fees" },
+      navLinks: [
+        { label: "Trainers", href: "#practitioners" },
+        { label: "Memberships", href: "#fees" },
+        { label: "Trial", href: "#process" }
+      ],
+      aboutHeading: "About the gym",
       aboutText: desc
         ? aboutWithName(name, desc)
-        : `At ${name}, we believe fitness is a lifestyle. Our elite coaches and motivating classes help you shatter your limits.`,
+        : `${name} is a local gym with a weights floor, a group class studio and coaches on the floor through the day.`,
+      // The timetable is the first thing a member checks, so it sits directly
+      // under the hero. Class times are the gym's own placeholder.
+      availability: { icon: "fa-calendar-days", text: "Group classes", detail: "[Your class timetable]" },
+      // Facilities, not memberships: the memberships are their own three-tier
+      // block below, so nothing here carries a price.
+      servicesEyebrow: "Facilities",
+      servicesHeading: "Facilities",
+      servicesNavLabel: "Facilities",
+      servicesNote: "Placeholder facilities — replace these with what your gym actually has.",
       services: [
-        { title: "Personal Training", icon: "fa-dumbbell", desc: "One-on-one tailored fitness programming.", price: "[Your price]" },
-        { title: "Group Classes", icon: "fa-users", desc: "HIIT, CrossFit, and strength conditioning.", price: "[Your price]" },
-        { title: "Open Gym", icon: "fa-door-open", desc: "24/7 access to top-of-the-line equipment.", price: "[Your price]" }
+        { title: "Weights floor", icon: "fa-dumbbell", desc: "Racks, benches and free weights — [What you have on the floor].", price: "" },
+        { title: "Cardio & conditioning", icon: "fa-heart-pulse", desc: "Treadmills, rowers and bikes — [What you have].", price: "" },
+        { title: "Group class studio", icon: "fa-users", desc: "HIIT, strength and conditioning classes — [Your class list].", price: "" }
       ],
+      // Trainers are placeholders only: no invented names, qualifications or
+      // years of experience.
+      practitioners: {
+        eyebrow: "Trainers",
+        heading: "Meet the trainers",
+        note: "Placeholder team — replace each name, qualification and day with your own.",
+        icon: "fa-user",
+        items: [1, 2, 3].map(() => ({
+          name: "[Trainer name]",
+          details: [
+            { label: "Qualification", value: "[Qualification]" },
+            { label: "Specialty", value: "[Specialty]" },
+            { label: "Days available", value: "[Days available]" }
+          ]
+        }))
+      },
+      // Three membership tiers. Every price and inclusion is the gym's own
+      // placeholder — no "from $X", no joining-fee claim, no contract term.
+      fees: {
+        eyebrow: "Memberships",
+        heading: "Memberships",
+        text: "Pick the membership that suits how often you train. Every price and inclusion on this page is a placeholder.",
+        tiers: [
+          { name: "Casual visit", price: "[Your price]", note: "[What's included]" },
+          { name: "Monthly", price: "[Your price]", note: "[What's included]" },
+          { name: "12 months", price: "[Your price]", note: "[What's included]" }
+        ],
+        placeholder: "",
+        note: "No prices are shown on this page. Replace each tier with your own price and what it includes."
+      },
+      processSteps: {
+        heading: "Start with a trial",
+        note: "[Your trial offer — replace with your own terms.]",
+        steps: [
+          { title: "Come in", desc: "Drop in during staffed hours and have a look around — [Your staffed hours]." },
+          { title: "Try a class", desc: "Sit in on a group class, or book a session with a trainer." },
+          { title: "Choose a membership", desc: "Join for the term that suits you, or stay casual." }
+        ]
+      },
+      // Photo tiles, not photos. No generated or stock imagery goes anywhere.
+      workGallery: {
+        heading: "Inside the gym",
+        note: "Add photos of your own gym — these tiles are placeholders, not examples.",
+        items: [0, 1, 2].map(() => ({
+          label: "Add a photo of your gym",
+          tag: "[Area]",
+          caption: "[What it shows]"
+        }))
+      },
+      testimonialsHeading: "What members say",
       testimonials: [
         {
           name: "[Customer name]",
@@ -683,14 +795,71 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     generateContent: (name: string, desc: string) => ({
       heroTitle: `Discover Your Glow at ${name}`,
       heroSubtitle: `Where beauty meets relaxation. Premium care for every style.`,
+      ctaPrimary: { label: "Book an appointment", href: "#contact" },
+      ctaSecondary: { label: "See the price list", href: "#services" },
+      navLinks: [
+        { label: "Our stylists", href: "#practitioners" },
+        { label: "Opening hours", href: "#hours" },
+        { label: "Booking", href: "#process" }
+      ],
+      aboutHeading: "About the salon",
       aboutText: desc
         ? aboutWithName(name, desc)
-        : `${name} is a luxury beauty destination offering premium hair, nail, and skincare services. Our expert stylists bring out your best.`,
+        : `${name} is a hair and beauty salon offering cuts, colour, treatments and nails, with stylists who talk through what suits you before they start.`,
+      // A price list with an appointment length against each service, because
+      // that is what a client rings up to ask. Both figures are placeholders.
+      servicesEyebrow: "Price list",
+      servicesHeading: "Price list",
+      servicesNavLabel: "Price list",
+      servicesNote: "Placeholder prices and appointment lengths — replace each one with your own.",
       services: [
-        { title: "Signature Hair", icon: "fa-scissors", desc: "Cut, color, and styling by master stylists.", price: "[Your price]" },
-        { title: "Luxury Facial", icon: "fa-spa", desc: "Rejuvenating treatments for radiant skin.", price: "[Your price]" },
-        { title: "Nail Art", icon: "fa-hand-sparkles", desc: "Custom designs from gel to acrylic.", price: "[Your price]" }
+        { title: "Cut & blow-dry", icon: "fa-scissors", desc: "Consultation, cut and finish.", price: "[Your price] · [Duration]" },
+        { title: "Colour", icon: "fa-palette", desc: "Full colour, foils or a root refresh.", price: "[Your price] · [Duration]" },
+        { title: "Treatments", icon: "fa-spa", desc: "Conditioning and scalp treatments.", price: "[Your price] · [Duration]" }
       ],
+      openingHours: {
+        eyebrow: "Opening hours",
+        heading: "Opening hours",
+        note: "Placeholder hours — replace these with your own.",
+        items: [
+          { label: "Monday – Friday", value: "[Your hours]" },
+          { label: "Saturday", value: "[Your hours]" },
+          { label: "Sunday", value: "[Your hours]" }
+        ]
+      },
+      // Stylists are placeholders only: no invented names, specialties or days.
+      practitioners: {
+        eyebrow: "Our stylists",
+        heading: "Our stylists",
+        note: "Placeholder team — replace each name, specialty and day with your own.",
+        icon: "fa-user",
+        items: [1, 2, 3].map(() => ({
+          name: "[Stylist name]",
+          details: [
+            { label: "Specialty", value: "[Specialty]" },
+            { label: "Days in the salon", value: "[Days available]" }
+          ]
+        }))
+      },
+      processSteps: {
+        heading: "How booking works",
+        note: "Three steps, the same for every appointment.",
+        steps: [
+          { title: "Book", desc: "Call [Your phone number] or book online — [Your booking link]." },
+          { title: "Consultation", desc: "Your stylist talks through what you want, how long it takes and what it costs before they start." },
+          { title: "Your appointment", desc: "The service itself, plus what to do between visits — [Your aftercare advice]." }
+        ]
+      },
+      // Photo tiles, not photos. No stock or generated imagery goes anywhere.
+      workGallery: {
+        heading: "Inside the salon",
+        note: "Add photos of your own work — these tiles are placeholders, not examples.",
+        items: [0, 1, 2].map(() => ({
+          label: "Add a photo of your work",
+          tag: "[Service]",
+          caption: "[Style description]"
+        }))
+      },
       testimonials: [
         {
           name: "[Customer name]",
@@ -726,14 +895,78 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     generateContent: (name: string, desc: string) => ({
       heroTitle: `Your Brightest Smile Starts at ${name}`,
       heroSubtitle: `Gentle, modern dentistry. We make every visit comfortable.`,
+      ctaPrimary: { label: "Book an appointment", href: "#contact" },
+      // No enquiry form: a form that posts nowhere is a fake. Phone only.
+      ctaSecondary: { label: "Call [Your phone number]", href: "tel:[Your phone number]" },
+      navLinks: [
+        { label: "Your first visit", href: "#process" },
+        { label: "Health funds", href: "#credentials" },
+        { label: "Our team", href: "#practitioners" }
+      ],
+      aboutHeading: "About the practice",
       aboutText: desc
         ? aboutWithName(name, desc)
-        : `${name} provides comprehensive dental care with cutting-edge technology. Your comfort and smile are our top priorities.`,
+        : `${name} is a dental practice offering check-ups, general dentistry, cosmetic work and orthodontics.`,
+      // Each card is a treatment and what the appointment covers. No price is
+      // stated on a card: the practice sets its own.
+      servicesEyebrow: "What we do",
+      servicesHeading: "What we do",
+      servicesNavLabel: "What we do",
+      servicesNote: "Placeholder treatments — replace each one, and what it includes, with your own.",
       services: [
-        { title: "General Dentistry", icon: "fa-tooth", desc: "Cleanings, exams, and preventive care.", price: "[Your price]" },
-        { title: "Cosmetic", icon: "fa-wand-magic-sparkles", desc: "Whitening, veneers, and smile makeovers.", price: "[Your price]" },
-        { title: "Orthodontics", icon: "fa-teeth-open", desc: "Invisalign and braces for all ages.", price: "[Your price]" }
+        { title: "Check-up & clean", icon: "fa-tooth", desc: "Exam, scale and clean, with X-rays only where they are needed — [What's included].", price: "[Your price]" },
+        { title: "Fillings & repairs", icon: "fa-screwdriver-wrench", desc: "Fillings, crowns and repairs — [What's included].", price: "[Your price]" },
+        { title: "Cosmetic", icon: "fa-wand-magic-sparkles", desc: "Whitening, veneers and smile makeovers — [What's included].", price: "[Your price]" },
+        { title: "Orthodontics", icon: "fa-teeth-open", desc: "Braces and aligners for adults and children — [What's included].", price: "[Your price]" }
       ],
+      openingHours: {
+        eyebrow: "Opening hours",
+        heading: "Opening hours",
+        note: "Placeholder hours — replace these with your own.",
+        items: [
+          { label: "Monday – Friday", value: "[Your hours]" },
+          { label: "Saturday", value: "[Your hours]" },
+          { label: "Sunday", value: "[Your hours]" }
+        ]
+      },
+      // The team is placeholders only: no invented names, qualifications or
+      // registration numbers.
+      practitioners: {
+        eyebrow: "Our team",
+        heading: "Meet the team",
+        note: "Placeholder team — replace each name, qualification and day with your own.",
+        icon: "fa-user-doctor",
+        items: [1, 2, 3].map(() => ({
+          name: "[Dentist name]",
+          details: [
+            { label: "Qualification", value: "[Your qualification]" },
+            { label: "Special interest", value: "[Special interest]" },
+            { label: "Days available", value: "[Days available]" }
+          ]
+        }))
+      },
+      processSteps: {
+        heading: "Your first visit",
+        note: "Three steps, the same for every new patient.",
+        steps: [
+          { title: "Book", desc: "Call [Your phone number] or book online — [Your booking link]." },
+          { title: "The appointment", desc: "A check-up, a talk through your history, and a treatment plan with the costs set out before anything is done." },
+          { title: "After that", desc: "Recall reminders at the interval your dentist recommends — [Your recall period]." }
+        ]
+      },
+      // Health funds and payment. No fund, rebate, gap or "no gap" claim: every
+      // field is the practice's own placeholder.
+      credentials: {
+        eyebrow: "Health funds & payment",
+        heading: "Health funds & payment",
+        note: "Placeholder details — replace with the health funds you accept, how claims are made and your payment options.",
+        items: [
+          { label: "Health funds", value: "[Your health funds]" },
+          { label: "Claims on the spot", value: "[HICAPS — yes / no]" },
+          { label: "Payment options", value: "[Your payment options]" },
+          { label: "After hours", value: "[Your after-hours arrangement]" }
+        ]
+      },
       testimonials: [
         {
           name: "[Customer name]",
@@ -866,14 +1099,62 @@ const BUSINESS_TEMPLATES: Record<string, any> = {
     generateContent: (name: string, desc: string) => ({
       heroTitle: `Find Your Inner Peace at ${name}`,
       heroSubtitle: `A sanctuary for body, mind, and soul. All levels welcome.`,
+      ctaPrimary: { label: "See the timetable", href: "#hours" },
+      ctaSecondary: { label: "Intro offer", href: "#fees" },
+      navLinks: [
+        { label: "Teachers", href: "#practitioners" },
+        { label: "Intro offer", href: "#fees" },
+        { label: "What to bring", href: "#approach" }
+      ],
+      aboutHeading: "About the studio",
       aboutText: desc
         ? aboutWithName(name, desc)
-        : `${name} is a welcoming space where you can step away from the noise of daily life and reconnect with yourself through mindful movement and breath.`,
+        : `${name} is a yoga studio running classes through the week, with teachers who will help you find the level that suits you.`,
+      // The timetable sits directly under the hero: it is the first thing a new
+      // student looks for. Class times are the studio's own placeholder.
+      availability: { icon: "fa-calendar-days", text: "Classes", detail: "[Your timetable]" },
+      // Class styles, not prices: the intro offer is its own block below.
+      servicesEyebrow: "Class types",
+      servicesHeading: "Class types",
+      servicesNavLabel: "Classes",
+      servicesNote: "Placeholder classes — replace each one with the styles you actually teach.",
       services: [
-        { title: "Vinyasa Flow", icon: "fa-spa", desc: "Dynamic sequences linking breath with movement.", price: "[Your price]" },
-        { title: "Sound Healing", icon: "fa-music", desc: "Restorative sessions with singing bowls.", price: "[Your price]" },
-        { title: "Private Sessions", icon: "fa-user", desc: "One-on-one guidance tailored to you.", price: "[Your price]" }
+        { title: "Vinyasa flow", icon: "fa-spa", desc: "Sequences linking breath with movement — [Your class description]." },
+        { title: "Yin & restorative", icon: "fa-leaf", desc: "Slow, held poses for the end of the day — [Your class description]." },
+        { title: "Beginners", icon: "fa-seedling", desc: "An introduction to the basic poses and the breath — [Your class description]." }
       ],
+      // Teachers are placeholders only: no invented names, trainings or years.
+      practitioners: {
+        eyebrow: "Teachers",
+        heading: "Our teachers",
+        note: "Placeholder team — replace each name, training and day with your own.",
+        icon: "fa-user",
+        items: [1, 2, 3].map(() => ({
+          name: "[Teacher name]",
+          details: [
+            { label: "Training", value: "[Your training]" },
+            { label: "Teaches", value: "[Class types]" },
+            { label: "Days available", value: "[Days available]" }
+          ]
+        }))
+      },
+      // What to bring is the practical question a first-timer has. No claim about
+      // mats, showers or parking: the studio fills in its own.
+      approach: {
+        eyebrow: "Before class",
+        heading: "What to bring",
+        text: "Comfortable clothing, a water bottle and a mat if you have one. [Add your own notes — mat hire, parking and anything else a first-timer should know.]"
+      },
+      // Intro offer: a single placeholder figure, no "first class free" claim.
+      fees: {
+        eyebrow: "Intro offer",
+        heading: "Intro offer",
+        text: "New to the studio? Start with an intro pass, then choose a casual class or a class pack.",
+        placeholder: "[Your intro offer]",
+        extra: "[Your casual class price]",
+        note: "No prices are shown on this page. Replace this with your own intro offer and class prices."
+      },
+      testimonialsHeading: "What students say",
       testimonials: [
         {
           name: "[Customer name]",
@@ -1584,7 +1865,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
   ${content.availability ? `
   <section class="px-6 py-3 border-t border-b border-white/10" style="background:${data.secondaryColor}">
     <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm font-bold">
-      <i class="fas fa-bolt" style="color:${data.primaryColor}"></i>
+      <i class="fas ${content.availability.icon || "fa-bolt"}" style="color:${data.primaryColor}"></i>
       <span style="color:${data.primaryColor}">${content.availability.text}</span>
       <span class="text-white">— ${content.availability.detail}</span>
     </div>
@@ -1782,12 +2063,22 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
         <div class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-widest mb-4" style="background:${data.primaryColor}10;color:${data.primaryColor}">${content.fees.eyebrow}</div>
         <h2 class="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900">${content.fees.heading}</h2>
       </div>
-      <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 text-center">
+      ${content.fees.tiers ? `<p class="text-lg text-gray-700 leading-relaxed max-w-2xl mx-auto text-center">${content.fees.text}</p>
+      <div class="mt-8 grid md:grid-cols-3 gap-4">
+        ${content.fees.tiers.map((t: any) => `
+        <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 text-center">
+          <div class="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-2">${t.name}</div>
+          <div class="text-base font-bold text-gray-900">${t.price}</div>
+          <p class="mt-2 text-xs text-gray-500">${t.note}</p>
+        </div>
+        `).join("")}
+      </div>
+      <p class="mt-6 text-xs text-gray-500 max-w-xl mx-auto text-center">${content.fees.note}</p>` : `<div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-8 text-center">
         <p class="text-lg text-gray-700 leading-relaxed max-w-2xl mx-auto">${content.fees.text}</p>
         <div class="mt-6 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white" style="background:${data.primaryColor}">${content.fees.placeholder}</div>${content.fees.extra ? `
         <div class="mt-3 inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white" style="background:${data.primaryColor}">${content.fees.extra}</div>` : ""}
         <p class="mt-6 text-xs text-gray-500 max-w-xl mx-auto">${content.fees.note}</p>
-      </div>
+      </div>`}
     </div>
   </section>
   ` : ""}${content.office ? `
@@ -1850,7 +2141,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
     <div class="max-w-6xl mx-auto">
       <div class="text-center mb-12">
         <div class="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold uppercase tracking-widest mb-4" style="background:${data.primaryColor}10;color:${data.primaryColor}">${T("Testimonials", lang)}</div>
-        <h2 class="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900">${T("What Clients Say", lang)}</h2>
+        <h2 class="text-4xl md:text-5xl font-extrabold tracking-tight text-gray-900">${content.testimonialsHeading || T("What Clients Say", lang)}</h2>
       </div>
       <div class="grid md:grid-cols-3 gap-6">
         ${content.testimonials.map((t: any) => `
