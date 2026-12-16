@@ -1791,7 +1791,325 @@ function googleFontFamilyParam(fontStack: string): string {
   return family ? `family=${family}:wght@400;500;600&display=swap` : "";
 }
 
-function generateHtml(data: WebsiteData["metadata"], content: any, lang: string = "en"): string {
+/* ─────────────────────────── 3D visuals layer (opt-in) ───────────────────────
+ * A decoration layer on top of whichever template was picked — not a twelfth
+ * template and not a change to any of the eleven layouts. It adds three things:
+ * one WebGL solid behind the hero, a pointer tilt on the card grids, and a
+ * shallow scroll parallax on the sections.
+ *
+ * It is OFF unless the request says so (`threeD: true`) or the description says
+ * "3D" / "interactive" / "immersive" / "parallax" / "animated". With it off every
+ * insertion point in generateHtml interpolates "" and the page is byte-for-byte
+ * the page it was before; the whole layer is these three functions plus four
+ * `${threeD ? … : ""}` sites, so it is easy to find and easy to switch off.
+ *
+ * No third-party dependency: the shaders and the geometry are written inline,
+ * because a published page must not need a CDN to look right. If WebGL is
+ * missing, a shader will not compile, the context is lost, or the visitor asks
+ * for reduced motion, the canvas is never added and the flat hero renders.
+ * ------------------------------------------------------------------------- */
+const THREE_D_KEYWORDS = [
+  "3d",
+  "three-dimensional",
+  "three dimensional",
+  "interactive",
+  "immersive",
+  "parallax",
+  "animated",
+];
+
+// Folded the same way the template keywords are: case-insensitive, accents off.
+function descriptionAsksFor3D(description: string): boolean {
+  const lower = normaliseForMatch(description || "");
+  return THREE_D_KEYWORDS.some((kw) => lower.includes(normaliseForMatch(kw)));
+}
+
+/** True when the 3D layer should be built: the switch, or a 3D word in the text. */
+export function wantsThreeD(description: string, threeD?: boolean): boolean {
+  return threeD === true || descriptionAsksFor3D(description);
+}
+
+// Styles for the layer. Emitted only when it is on, so the page carries no
+// unused rules otherwise. `sl3d` is on <html>; the hero slot sits immediately
+// before the hero's text container, which is raised above the canvas here.
+function threeDStyle(): string {
+  return `
+    /* 3D layer */
+    .sl3d-hero { position: absolute; top: 0; right: 0; bottom: 0; width: min(46%, 560px); z-index: 0; pointer-events: none; opacity: 0; transition: opacity 900ms ease; -webkit-mask-image: radial-gradient(ellipse at 62% 50%, #000 38%, transparent 76%); mask-image: radial-gradient(ellipse at 62% 50%, #000 38%, transparent 76%); }
+    .sl3d-hero.sl3d-on { opacity: 1; }
+    .sl3d-hero canvas { display: block; width: 100%; height: 100%; }
+    /* The hero text always paints above the canvas, never through it. */
+    .sl3d-hero + div { position: relative; z-index: 1; }
+    .sl3d .sl3d-grid { perspective: 1000px; }
+    .sl3d .sl3d-card { transform-style: preserve-3d; transition: transform 220ms ease-out, box-shadow 220ms ease-out; }
+    @media (max-width: 767px) { .sl3d-hero { display: none; } }
+    @media (prefers-reduced-motion: reduce) {
+      .sl3d-hero { display: none; }
+      .sl3d .sl3d-card { transition: none; transform: none !important; }
+      .sl3d .sl3d-parallax { transform: none !important; }
+    }`;
+}
+
+// The empty slot the script fills. Nothing is drawn here without JS and WebGL,
+// so a page whose canvas never starts has no canvas at all — not an empty box.
+function threeDHeroSlot(): string {
+  return `<div class="sl3d-hero" aria-hidden="true"></div>`;
+}
+
+// Geometry, shaders, the animation loop and the CSS 3D behaviour, all inline.
+// Every failure path returns quietly: no canvas, no console error, flat page.
+function threeDScript(primaryColor: string): string {
+  const color = String(primaryColor || "#0f766e").replace(/[^#0-9a-fA-F]/g, "");
+  return `
+  <script>
+    (function () {
+      var hero = document.querySelector('.sl3d-hero');
+      if (!hero) return;
+      var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+      if (mq && mq.matches) return;
+      var raf = window.requestAnimationFrame;
+      if (!raf) return;
+      var PRIMARY = "${color}";
+
+      // ---- the solid: an icosahedron, 12 corners and 20 faces ----
+      var t = (1 + Math.sqrt(5)) / 2;
+      var raw = [[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]];
+      var V = [];
+      for (var i = 0; i < raw.length; i++) {
+        var l = Math.sqrt(raw[i][0]*raw[i][0] + raw[i][1]*raw[i][1] + raw[i][2]*raw[i][2]);
+        V.push([raw[i][0]/l, raw[i][1]/l, raw[i][2]/l]);
+      }
+      var F = [[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+      var facePos = [], faceNorm = [], edgePos = [], edgeNorm = [], seen = {};
+      for (var f = 0; f < F.length; f++) {
+        var a = V[F[f][0]], b = V[F[f][1]], c = V[F[f][2]];
+        var abx = b[0]-a[0], aby = b[1]-a[1], abz = b[2]-a[2];
+        var acx = c[0]-a[0], acy = c[1]-a[1], acz = c[2]-a[2];
+        var nx = aby*acz - abz*acy, ny = abz*acx - abx*acz, nz = abx*acy - aby*acx;
+        var nl = Math.sqrt(nx*nx + ny*ny + nz*nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+        var corners = [a, b, c];
+        for (var q = 0; q < 3; q++) {
+          facePos.push(corners[q][0], corners[q][1], corners[q][2]);
+          faceNorm.push(nx, ny, nz);
+        }
+        for (var e = 0; e < 3; e++) {
+          var p1 = F[f][e], p2 = F[f][(e + 1) % 3];
+          var key = p1 < p2 ? p1 + '-' + p2 : p2 + '-' + p1;
+          if (seen[key]) continue;
+          seen[key] = 1;
+          edgePos.push(V[p1][0], V[p1][1], V[p1][2], V[p2][0], V[p2][1], V[p2][2]);
+          edgeNorm.push(0, 0, 1, 0, 0, 1);
+        }
+      }
+
+      var canvas = document.createElement('canvas');
+      var gl = null;
+      function fail() {
+        if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+        hero.classList.remove('sl3d-on');
+      }
+
+      // ---- CSS 3D: tilt on the card grids, shallow parallax on the sections ----
+      var grids = document.querySelectorAll('section .grid');
+      for (var g = 0; g < grids.length; g++) {
+        (function (grid) {
+          var cards = [];
+          for (var k = 0; k < grid.children.length; k++) {
+            if (grid.children[k].tagName === 'DIV') cards.push(grid.children[k]);
+          }
+          if (cards.length < 2 || cards.length > 6) return;
+          grid.classList.add('sl3d-grid');
+          for (var c2 = 0; c2 < cards.length; c2++) cards[c2].classList.add('sl3d-card');
+          grid.addEventListener('pointermove', function (event) {
+            for (var j = 0; j < cards.length; j++) {
+              var r = cards[j].getBoundingClientRect();
+              var cx = (event.clientX - r.left) / r.width - 0.5;
+              var cy = (event.clientY - r.top) / r.height - 0.5;
+              if (cx < -0.55 || cx > 0.55 || cy < -0.55 || cy > 0.55) { cards[j].style.transform = ''; continue; }
+              cards[j].style.transform = 'rotateX(' + (-cy * 4).toFixed(2) + 'deg) rotateY(' + (cx * 5).toFixed(2) + 'deg)';
+            }
+          });
+          grid.addEventListener('pointerleave', function () {
+            for (var j = 0; j < cards.length; j++) cards[j].style.transform = '';
+          });
+        })(grids[g]);
+      }
+
+      var layers = [];
+      var sections = document.querySelectorAll('section');
+      for (var s = 0; s < sections.length; s++) {
+        if (sections[s].querySelector('.sl3d-hero')) continue;
+        var inner = sections[s].firstElementChild;
+        if (!inner) continue;
+        inner.classList.add('sl3d-parallax');
+        layers.push(inner);
+      }
+      var ticking = false;
+      function parallax() {
+        ticking = false;
+        var vh = window.innerHeight || 800;
+        for (var p = 0; p < layers.length; p++) {
+          var rect = layers[p].getBoundingClientRect();
+          var mid = rect.top + rect.height / 2 - vh / 2;
+          var shift = Math.max(-1, Math.min(1, mid / vh)) * -10;
+          layers[p].style.transform = 'translate3d(0,' + shift.toFixed(2) + 'px,0)';
+        }
+      }
+      window.addEventListener('scroll', function () {
+        if (ticking) return;
+        ticking = true;
+        raf(parallax);
+      }, { passive: true });
+      parallax();
+
+      // ---- WebGL hero: one slowly turning solid, flat-shaded, wireframe edges ----
+      try {
+        gl = canvas.getContext('webgl', { alpha: true, antialias: true, premultipliedAlpha: false }) ||
+             canvas.getContext('experimental-webgl', { alpha: true, antialias: true, premultipliedAlpha: false });
+      } catch (err) { gl = null; }
+      if (!gl) return;
+
+      var VS = 'attribute vec3 aPos; attribute vec3 aNormal; uniform float uTime; uniform vec2 uFit; varying float vLight;' +
+        'void main(){ float a = uTime * 0.28; float ca = cos(a); float sa = sin(a);' +
+        ' vec3 p = vec3(ca * aPos.x + sa * aPos.z, aPos.y, -sa * aPos.x + ca * aPos.z);' +
+        ' vec3 n = vec3(ca * aNormal.x + sa * aNormal.z, aNormal.y, -sa * aNormal.x + ca * aNormal.z);' +
+        ' float ct = 0.9492; float st = 0.3146;' +
+        ' p = vec3(p.x, ct * p.y - st * p.z, st * p.y + ct * p.z);' +
+        ' n = vec3(n.x, ct * n.y - st * n.z, st * n.y + ct * n.z);' +
+        ' vec2 xy = p.xy * (1.75 / (3.5 - p.z)) * uFit;' +
+        ' vLight = 0.45 + 0.55 * max(dot(n, normalize(vec3(0.35, 0.75, 0.55))), 0.0);' +
+        ' gl_Position = vec4(xy, p.z * 0.25, 1.0); }';
+      var FS = 'precision mediump float; uniform vec3 uColor; uniform float uAlpha; varying float vLight;' +
+        'void main(){ gl_FragColor = vec4(uColor * (0.58 + 0.42 * vLight), uAlpha); }';
+
+      function compile(kind, src) {
+        var sh = gl.createShader(kind);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null;
+      }
+      var vs = compile(gl.VERTEX_SHADER, VS);
+      var fs = compile(gl.FRAGMENT_SHADER, FS);
+      if (!vs || !fs) return;
+      var prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+      gl.useProgram(prog);
+
+      function buffer(data) {
+        var buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+        return buf;
+      }
+      var facePosBuf = buffer(facePos), faceNormBuf = buffer(faceNorm);
+      var edgePosBuf = buffer(edgePos), edgeNormBuf = buffer(edgeNorm);
+
+      var aPos = gl.getAttribLocation(prog, 'aPos');
+      var aNormal = gl.getAttribLocation(prog, 'aNormal');
+      var uTime = gl.getUniformLocation(prog, 'uTime');
+      var uFit = gl.getUniformLocation(prog, 'uFit');
+      var uColor = gl.getUniformLocation(prog, 'uColor');
+      var uAlpha = gl.getUniformLocation(prog, 'uAlpha');
+
+      function bind(posBuf, normBuf) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 0, 0);
+        gl.bindBuffer(gl.ARRAY_BUFFER, normBuf);
+        gl.enableVertexAttribArray(aNormal);
+        gl.vertexAttribPointer(aNormal, 3, gl.FLOAT, false, 0, 0);
+      }
+
+      function rgb(hex) {
+        var h = String(hex || '#0f766e').replace('#', '');
+        if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+        var v = parseInt(h, 16);
+        if (!isFinite(v)) v = 0x0f766e;
+        return [((v >> 16) & 255) / 255, ((v >> 8) & 255) / 255, (v & 255) / 255];
+      }
+      var base = rgb(PRIMARY);
+      var wire = [Math.min(1, base[0] * 0.5 + 0.45), Math.min(1, base[1] * 0.5 + 0.45), Math.min(1, base[2] * 0.5 + 0.45)];
+
+      var fitX = 1, fitY = 1;
+      function resize() {
+        var dpr = Math.min(window.devicePixelRatio || 1, 2);
+        var w = Math.max(1, Math.round(hero.clientWidth * dpr));
+        var h = Math.max(1, Math.round(hero.clientHeight * dpr));
+        if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+        gl.viewport(0, 0, w, h);
+        fitX = w > h ? h / w : 1;
+        fitY = h > w ? w / h : 1;
+      }
+
+      function draw(now) {
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+        gl.enable(gl.DEPTH_TEST);
+        gl.enable(gl.BLEND);
+        gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        gl.uniform1f(uTime, now / 1000);
+        gl.uniform2f(uFit, fitX, fitY);
+        gl.uniform3f(uColor, base[0], base[1], base[2]);
+        gl.uniform1f(uAlpha, 0.55);
+        bind(facePosBuf, faceNormBuf);
+        gl.drawArrays(gl.TRIANGLES, 0, facePos.length / 3);
+        gl.depthMask(false);
+        gl.uniform3f(uColor, wire[0], wire[1], wire[2]);
+        gl.uniform1f(uAlpha, 0.35);
+        bind(edgePosBuf, edgeNormBuf);
+        gl.drawArrays(gl.LINES, 0, edgePos.length / 3);
+        gl.depthMask(true);
+      }
+
+      var running = false, visible = true, frame = 0;
+      function tick(now) {
+        if (!running) return;
+        frame = raf(tick);
+        resize();
+        draw(now);
+      }
+      function start() {
+        if (running || !visible || document.hidden) return;
+        running = true;
+        frame = raf(tick);
+      }
+      function stop() {
+        running = false;
+        if (frame && window.cancelAnimationFrame) window.cancelAnimationFrame(frame);
+        frame = 0;
+      }
+
+      if (window.IntersectionObserver) {
+        new IntersectionObserver(function (entries) {
+          visible = entries[0].isIntersecting;
+          if (visible) start(); else stop();
+        }, { threshold: 0 }).observe(hero);
+      }
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) stop(); else start();
+      });
+      canvas.addEventListener('webglcontextlost', function (event) {
+        event.preventDefault();
+        stop();
+        fail();
+      });
+
+      try {
+        hero.appendChild(canvas);
+        resize();
+        draw(0);
+        hero.classList.add('sl3d-on');
+        start();
+      } catch (err) { fail(); }
+    })();
+  </script>`;
+}
+
+function generateHtml(data: WebsiteData["metadata"], content: any, lang: string = "en", threeD: boolean = false): string {
   const bodyFontParam = googleFontFamilyParam(data.fontFamily);
   // A dark-hero template (trades) uses its secondary colour as a dark slate panel,
   // so the contact section is forced onto a light surface — otherwise its
@@ -1809,7 +2127,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
   const navLinksHtml = (anchorClass: string) =>
     navItems.map((l) => `<a href="${l.href}" class="${anchorClass}">${l.label}</a>`).join("");
   return `<!DOCTYPE html>
-<html lang="${lang}">
+<html lang="${lang}"${threeD ? ' class="sl3d"' : ""}>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1822,7 +2140,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body { font-family: ${data.fontFamily}, sans-serif; }
     ${content.headingFontFamily ? `h1, h2, h3 { font-family: ${content.headingFontFamily}; }` : ""}
-    .gradient-bg { background: linear-gradient(135deg, ${data.primaryColor}, ${data.secondaryColor}); }
+    .gradient-bg { background: linear-gradient(135deg, ${data.primaryColor}, ${data.secondaryColor}); }${threeD ? threeDStyle() : ""}
   </style>
 </head>
 <body>
@@ -1847,7 +2165,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
   </nav>
 
   <section class="relative min-h-[80vh] flex items-center" style="${content.darkHero ? `background:${data.secondaryColor}` : `background: linear-gradient(135deg, ${data.primaryColor}15, ${data.secondaryColor}30)`}">
-    <div class="max-w-6xl mx-auto px-6 py-20">
+    ${threeD ? threeDHeroSlot() + "\n    " : ""}<div class="max-w-6xl mx-auto px-6 py-20">
       <div class="max-w-3xl">
         <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold mb-6" style="${content.darkHero ? `background:${data.primaryColor};color:${data.secondaryColor}` : `background:${data.primaryColor}20;color:${data.primaryColor}`}">
           <span>★</span> ${content.heroBadge || T("Open For Business", lang)}
@@ -2219,7 +2537,7 @@ function generateHtml(data: WebsiteData["metadata"], content: any, lang: string 
         if (window.innerWidth >= 768) setOpen(false);
       });
     })();
-  </script>
+  </script>${threeD ? threeDScript(data.primaryColor) : ""}
 </body>
 </html>`;
 }
@@ -2228,7 +2546,9 @@ export async function generateWebsite(
   description: string,
   businessType?: string,
   name?: string,
-  lang: string = "en"
+  lang: string = "en",
+  // Opt-in decoration layer: the switch, or a 3D word in the description.
+  threeD: boolean = false
 ): Promise<WebsiteData> {
   const type = businessType || extractBusinessType(description);
   const template = BUSINESS_TEMPLATES[type] || BUSINESS_TEMPLATES.general;
@@ -2246,6 +2566,6 @@ export async function generateWebsite(
     lang,
   } as WebsiteData["metadata"] & { lang: string };
 
-  const html = generateHtml(metadata, content, lang);
+  const html = generateHtml(metadata, content, lang, wantsThreeD(description, threeD));
   return { html, metadata };
 }

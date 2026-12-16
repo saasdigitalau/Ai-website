@@ -46,7 +46,11 @@ export async function POST(req: NextRequest) {
   const origin = req.headers.get("origin");
 
   try {
-    const { description, businessType, name, lang } = await req.json();
+    const body = await req.json();
+    const { description, businessType, name, lang } = body;
+    // The "3D visuals" switch. The generator also turns the layer on for a
+    // description that asks for 3D, so a plain `false` never suppresses it.
+    const threeD = body?.threeD === true;
     if (!description) {
       return json({ error: "Description is required" }, 400, origin);
     }
@@ -71,7 +75,8 @@ export async function POST(req: NextRequest) {
           description,
           businessType,
           name,
-          lang
+          lang,
+          threeD
         );
 
         // Persist the generated site for signed-in users only.
@@ -112,7 +117,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const website = await generateWebsite(description, businessType, name, lang);
+    const website = await generateWebsite(description, businessType, name, lang, threeD);
     return json({ ...website, savedId: null }, 200, origin);
   } catch (error: any) {
     console.error("API Error in generate-website:", error);

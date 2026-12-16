@@ -13,6 +13,8 @@ export default function Home() {
   const [generatedSite, setGeneratedSite] = useState<string | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [description, setDescription] = useState("");
+  // The "3D visuals" switch: an opt-in decoration layer on the generated page.
+  const [threeD, setThreeD] = useState(false);
   // Plan buttons start a real Razorpay checkout for one month; the plan itself
   // is only ever granted by the signature-verified webhook, never from this page.
   const { startCheckout, startingTier, cardPaymentsConnected, awaitingConfirmation } =
@@ -30,7 +32,7 @@ export default function Home() {
       const res = await fetch("/api/generate-website", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ description }),
+        body: JSON.stringify({ description, threeD }),
       });
       const data = await res.json();
       if (data.html) {
@@ -125,6 +127,25 @@ export default function Home() {
                 <button onClick={handleGenerate} className="px-4 py-2 rounded-xl text-sm font-bold text-white bg-gradient-to-r from-indigo-500 to-purple-600 hover:brightness-110 transition-all whitespace-nowrap">
                   Generate <span className="hidden sm:inline">Site</span>
                 </button>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-3 border-t border-gray-100 pt-3">
+                <label htmlFor="threeD-toggle" className="flex items-center gap-2 text-xs font-bold text-gray-700 cursor-pointer select-none">
+                  <span className="relative inline-flex h-5 w-9 items-center">
+                    <input
+                      id="threeD-toggle"
+                      type="checkbox"
+                      checked={threeD}
+                      onChange={(e) => setThreeD(e.target.checked)}
+                      className="peer sr-only"
+                    />
+                    <span className="h-5 w-9 rounded-full bg-gray-200 peer-checked:bg-indigo-500 transition-colors"></span>
+                    <span className="absolute left-0.5 h-4 w-4 rounded-full bg-white shadow transition-transform peer-checked:translate-x-4"></span>
+                  </span>
+                  3D visuals
+                </label>
+                <span className="text-[11px] text-gray-400 text-right">
+                  A turning 3D hero and cards that tilt
+                </span>
               </div>
             </div>
           </div>
